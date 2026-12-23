@@ -1,0 +1,29 @@
+# Unified relative paths configuration (resolved relative to project root)
+# Never hardcode local absolute paths.
+
+project:
+  name: "Hand-Drawn Circuit Component Detection"
+  seed: 42
+
+data:
+  raw_dir: "data/raw"
+  digitize_hcd_dir: "data/raw/digitize_hcd"
+  cghd1152_dir: "data/raw/cghd1152"
+  interim_dir: "data/interim"
+  processed_dir: "data/processed"
+  audit_report: "data/interim/dataset_audit_report.md"
+
+configs:
+  class_mapping: "configs/class_mapping.yaml"
+  experiments_dir: "configs/experiments"
+
+outputs:
+  root_dir: "outputs"
+  runs_dir: "runs"
+  figures_dir: "outputs/figures"
+  reports_dir: "outputs/reports"
+  exports_dir: "outputs/exports"
+  logs_dir: "outputs/logs"
+
+docs:
+  experiment_log: "docs/experiment_log.md"

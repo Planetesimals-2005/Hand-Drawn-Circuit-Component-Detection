@@ -1,0 +1,47 @@
+# ============================================================
+# Core Requirements: 基于 YOLO 的手绘电路图元器件检测系统
+# ============================================================
+# IMPORTANT: PyTorch CUDA 安装说明
+# 请先根据本机 NVIDIA 驱动支持的 CUDA 版本单独安装 PyTorch CUDA 版，
+# 再执行 `pip install -r requirements.txt`（避免被默认覆盖为 CPU 版）。
+#
+# 官方安装示例（CUDA 12.4，推荐 Python 3.10/3.11/3.12 虚拟环境）：
+#   pip install torch torchvision --index-url https://download.pytorch.org/whl/cu124
+# 如需 CUDA 12.6 / 12.8：
+#   pip install torch torchvision --index-url https://download.pytorch.org/whl/cu126
+#   pip install torch torchvision --index-url https://download.pytorch.org/whl/cu128
+# 安装后校验：
+#   python -c "import torch; print(torch.__version__, torch.cuda.is_available())"
+# ============================================================
+
+# Deep Learning & Object Detection
+ultralytics>=8.3.0
+
+# Image Processing & Hashing (for pHash deduplication)
+opencv-python>=4.9.0
+Pillow>=10.0.0
+imagehash>=4.3.1
+
+# Scientific Computing & Data Handling
+numpy>=1.26.0
+pandas>=2.1.0
+PyYAML>=6.0.1
+scikit-learn>=1.4.0
+tqdm>=4.66.0
+
+# Visualization & Publication Figures (300 DPI)
+matplotlib>=3.8.0
+seaborn>=0.13.0
+
+# ONNX Export & Runtime Benchmarking
+onnx>=1.16.0
+onnxruntime>=1.18.0
+
+# Web Backend & API
+fastapi>=0.111.0
+uvicorn[standard]>=0.30.0
+python-multipart>=0.0.9
+
+# Testing
+pytest>=8.0.0
+httpx>=0.27.0

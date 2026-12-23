@@ -1,0 +1,61 @@
+# ============================================================
+# Data, Outputs & Training Artifacts
+# ============================================================
+data/
+outputs/
+runs/
+weights/
+
+# Model weights & exported artifacts
+*.pt
+*.pth
+*.onnx
+*.engine
+*.tflite
+*.safetensors
+
+# Archives & large binary files
+*.zip
+*.rar
+*.7z
+*.tar
+*.tar.gz
+*.tgz
+
+# ============================================================
+# Python Environments & Caches
+# ============================================================
+.venv/
+venv/
+env/
+conda-env/
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+*.egg-info/
+dist/
+build/
+
+# Test & Lint Caches
+.pytest_cache/
+.coverage
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+
+# Jupyter & Notebooks
+.ipynb_checkpoints/
+
+# ============================================================
+# Logs, OS & IDE
+# ============================================================
+*.log
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp
+*.swo
