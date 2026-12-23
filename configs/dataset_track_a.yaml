@@ -1,0 +1,25 @@
+# Track A: Digitize-HCD 17-class full component dataset (grouped split, seed=42)
+# Paths are relative to project root (never hardcode local absolute paths).
+path: data/processed/track_a_digitize
+train: images/train
+val: images/val
+test: images/test
+nc: 17
+names:
+  0: "Resistor"
+  1: "Inductor"
+  2: "Capacitor"
+  3: "GND"
+  4: "Wire Crossover"
+  5: "V-DC"
+  6: "Diode"
+  7: "I-DC"
+  8: "Op-Amp"
+  9: "V-DC (one port)"
+  10: "BJT-NPN"
+  11: "V-AC"
+  12: "Zener Diode"
+  13: "BJT-PNP"
+  14: "I-AC"
+  15: "MOSFET-N"
+  16: "MOSFET-P"

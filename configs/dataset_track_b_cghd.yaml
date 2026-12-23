@@ -1,0 +1,17 @@
+# Track B (CGHD1152 subset): 9-class dataset for zero-shot / cross-domain eval
+# Paths are relative to project root (never hardcode local absolute paths).
+path: data/processed/track_b_unified
+train: cghd_train.txt
+val: cghd_val.txt
+test: cghd_test.txt
+nc: 9
+names:
+  0: "resistor"
+  1: "capacitor"
+  2: "inductor"
+  3: "diode"
+  4: "transistor"
+  5: "gnd"
+  6: "crossover"
+  7: "voltage_source"
+  8: "opamp"

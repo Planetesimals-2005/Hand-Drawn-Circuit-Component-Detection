@@ -8,13 +8,22 @@ project:
 data:
   raw_dir: "data/raw"
   digitize_hcd_dir: "data/raw/digitize_hcd"
+  digitize_hcd_images_dir: "data/raw/digitize_hcd/Component Symbol and Text Label Data/Circuit Diagram Images"
+  digitize_hcd_annotations: "data/raw/digitize_hcd/Component Symbol and Text Label Data/component_annotations.json"
   cghd1152_dir: "data/raw/cghd1152"
   interim_dir: "data/interim"
+  sanity_check_dir: "data/interim/sanity_check"
   processed_dir: "data/processed"
+  track_a_dir: "data/processed/track_a_digitize"
+  track_b_dir: "data/processed/track_b_unified"
   audit_report: "data/interim/dataset_audit_report.md"
 
 configs:
   class_mapping: "configs/class_mapping.yaml"
+  dataset_track_a: "configs/dataset_track_a.yaml"
+  dataset_track_b_merged: "configs/dataset_track_b_merged.yaml"
+  dataset_track_b_digitize: "configs/dataset_track_b_digitize.yaml"
+  dataset_track_b_cghd: "configs/dataset_track_b_cghd.yaml"
   experiments_dir: "configs/experiments"
 
 outputs:

@@ -30,7 +30,7 @@
 - **Phase 1（工程初始化与数据体检）**：搭建目录树与 `requirements.txt`，编写并运行 `src/data/inspect_datasets.py`，输出 `data/interim/dataset_audit_report.md` 与类别对齐建议草稿。
 - **Phase 2（双轨数据集构建与防泄漏验证）**：按用户确认的 `configs/class_mapping.yaml` 完成转换、清洗、分组划分与 12 张抽样标签核查图；运行 `pytest tests/test_data_leakage.py` 全部通过。
 - **Phase 3（训练框架、冒烟测试与消融配置）**：完成 `src/preprocess/circuit_enhance.py`、`src/models/train.py`、Exp01~Exp07 配置文件及 `src/models/custom_modules/` 改进结构；先跑 1-2 epoch 小样本冒烟测试验证全链路无报错，再交由用户启动正式长训练。
-- **Phase 4（深度评估、错漏检归因与论文出图）**：完成 `evaluate.py`（含 S/M/L 分尺度指标）、`error_analysis.py`（自动导出 Top-K FP/FN 对比图）、`cross_domain_eval.py`、`plot_figures.py`（300 DPI）及 `export_onnx.py` 测速基准。
+- **Phase 4（深度评估、错漏检归因与论文出图）**：完成 `src/evaluation/` 下的 `evaluate.py`（含 S/M/L 分尺度指标）、`error_analysis.py`（自动导出 Top-K FP/FN 对比图）、`cross_domain_eval.py`、`plot_figures.py`（300 DPI）及 `export_onnx.py` 测速基准。
 - **Phase 5（可视化检测系统集成与端到端测试）**：完成 `src/inference/engine.py`、FastAPI 后端与现代单页 Web 前端（含模型切换、阈值调节、预处理开关对比、交互高亮画布、BOM 统计、批量检测及图片/CSV/JSON 导出），运行 `pytest tests/test_inference_api.py` 并进行浏览器端交互验证。
 
 ## Experiment Logging Discipline

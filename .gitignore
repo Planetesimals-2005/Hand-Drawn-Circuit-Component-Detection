@@ -1,10 +1,10 @@
 # ============================================================
 # Data, Outputs & Training Artifacts
 # ============================================================
-data/
-outputs/
-runs/
-weights/
+/data/
+/outputs/
+/runs/
+/weights/
 
 # Model weights & exported artifacts
 *.pt

@@ -1,0 +1,83 @@
+# Finalized Class Mapping for Dual-Track Data Architecture
+# Verified against data/interim/dataset_audit_report.md
+
+track_a_digitize:
+  description: "Digitize-HCD full 17 component categories (stable IDs 0..16, ordered by audit report frequency)"
+  names:
+    0: "Resistor"
+    1: "Inductor"
+    2: "Capacitor"
+    3: "GND"
+    4: "Wire Crossover"
+    5: "V-DC"
+    6: "Diode"
+    7: "I-DC"
+    8: "Op-Amp"
+    9: "V-DC (one port)"
+    10: "BJT-NPN"
+    11: "V-AC"
+    12: "Zener Diode"
+    13: "BJT-PNP"
+    14: "I-AC"
+    15: "MOSFET-N"
+    16: "MOSFET-P"
+  digitize_hcd:
+    "Resistor": 0
+    "Inductor": 1
+    "Capacitor": 2
+    "GND": 3
+    "Wire Crossover": 4
+    "V-DC": 5
+    "Diode": 6
+    "I-DC": 7
+    "Op-Amp": 8
+    "V-DC (one port)": 9
+    "BJT-NPN": 10
+    "V-AC": 11
+    "Zener Diode": 12
+    "BJT-PNP": 13
+    "I-AC": 14
+    "MOSFET-N": 15
+    "MOSFET-P": 16
+
+track_b_unified:
+  description: "Aligned 9 core common component categories across Digitize-HCD and CGHD1152 (unmapped classes ignored)"
+  names:
+    0: "resistor"
+    1: "capacitor"
+    2: "inductor"
+    3: "diode"
+    4: "transistor"
+    5: "gnd"
+    6: "crossover"
+    7: "voltage_source"
+    8: "opamp"
+  digitize_hcd:
+    "Resistor": 0
+    "Capacitor": 1
+    "Inductor": 2
+    "Diode": 3
+    "Zener Diode": 3
+    "BJT-NPN": 4
+    "BJT-PNP": 4
+    "MOSFET-N": 4
+    "MOSFET-P": 4
+    "GND": 5
+    "Wire Crossover": 6
+    "V-DC": 7
+    "V-AC": 7
+    "Op-Amp": 8
+  cghd1152:
+    "resistor": 0
+    "resistor.adjustable": 0
+    "capacitor.unpolarized": 1
+    "capacitor.polarized": 1
+    "inductor": 2
+    "diode": 3
+    "diode.light_emitting": 3
+    "transistor": 4
+    "gnd": 5
+    "crossover": 6
+    "voltage.dc": 7
+    "voltage.dc_ac": 7
+    "operational_amplifier": 8
