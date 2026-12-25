@@ -31,6 +31,7 @@ configs:
 outputs:
   root_dir: "outputs"
   runs_dir: "outputs/runs"
+  eval_dir: "outputs/eval"
   smoke_tests_dir: "outputs/smoke_tests"
   preprocess_demo_dir: "outputs/preprocess_demo"
   figures_dir: "outputs/figures"
