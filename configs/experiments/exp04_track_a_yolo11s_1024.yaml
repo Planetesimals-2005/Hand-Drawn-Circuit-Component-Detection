@@ -1,0 +1,30 @@
+# Exp04: High-Resolution Small-Object Ablation on Track A (YOLO11s @ 1024)
+# Tuned for single NVIDIA RTX 4060 Laptop GPU (8 GB VRAM -> batch=4)
+
+experiment:
+  name: "exp04_track_a_yolo11s_1024"
+  purpose: "高分辨率输入对小尺寸手绘元器件检测增益消融（YOLO11s @ 1024）"
+  changed_vars: "相较 Exp02 将 imgsz 从 640 提升至 1024，batch=4 适配 8GB 显存，其余保持一致"
+
+model:
+  cfg: null
+  weights: "yolo11s.pt"
+  pretrained_weights: null
+
+data:
+  yaml: "configs/dataset_track_a.yaml"
+
+train:
+  epochs: 100
+  patience: 25
+  imgsz: 1024
+  batch: 4
+  workers: 4
+  amp: true
+  seed: 42
+  deterministic: true
+  device: "0"
+  cos_lr: true
+  close_mosaic: 10
+  cache: false
+  plots: true

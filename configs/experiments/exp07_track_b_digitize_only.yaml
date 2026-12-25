@@ -1,0 +1,30 @@
+# Exp07a: Track B Single-Domain Baseline (Trained on Digitize-HCD 9-class subset only)
+# Used in Phase 4 to measure zero-shot cross-domain shift on CGHD1152 Test set.
+
+experiment:
+  name: "exp07_track_b_digitize_only"
+  purpose: "Track B 单库训练基线（仅 Digitize-HCD 9 类），用于跨数据集零样本域偏移评测（在 CGHD1152 测试集直接评测）"
+  changed_vars: "数据集=configs/dataset_track_b_digitize.yaml（9 类），模型=yolo11s.pt，imgsz=640，batch=16"
+
+model:
+  cfg: null
+  weights: "yolo11s.pt"
+  pretrained_weights: null
+
+data:
+  yaml: "configs/dataset_track_b_digitize.yaml"
+
+train:
+  epochs: 100
+  patience: 25
+  imgsz: 640
+  batch: 16
+  workers: 4
+  amp: true
+  seed: 42
+  deterministic: true
+  device: "0"
+  cos_lr: true
+  close_mosaic: 10
+  cache: false
+  plots: true

@@ -1,0 +1,46 @@
+# Exp05: Hand-Drawn Circuit Custom Augmentation Ablation (YOLO11s @ 1024)
+# Note: To also run the offline preprocessing (`shadow_clean`) ablation, first execute:
+#   python "src/preprocess/prepare_enhanced_dataset.py"
+# and switch `data.yaml` below to: "configs/dataset_track_a_enhanced.yaml"
+
+experiment:
+  name: "exp05_track_a_yolo11s_1024_handdrawn_aug"
+  purpose: "面向手绘单色电路图的定制数据增强消融（支持切换 dataset_track_a_enhanced.yaml 做去阴影预处理消融）"
+  changed_vars: "在 Exp04 基础上：degrees=10.0、scale=0.35、大幅降低 hsv_h=0.005 / hsv_s=0.10、适度下调 mosaic=0.5 且 close_mosaic=15"
+
+model:
+  cfg: null
+  weights: "yolo11s.pt"
+  pretrained_weights: null
+
+data:
+  # Switch to "configs/dataset_track_a_enhanced.yaml" for shadow-clean preprocessing ablation
+  yaml: "configs/dataset_track_a.yaml"
+
+train:
+  epochs: 100
+  patience: 25
+  imgsz: 1024
+  batch: 4
+  workers: 4
+  amp: true
+  seed: 42
+  deterministic: true
+  device: "0"
+  cos_lr: true
+  cache: false
+  plots: true
+  # Hand-drawn circuit tailored augmentation hyperparameters
+  degrees: 10.0
+  translate: 0.10
+  scale: 0.35
+  shear: 1.5
+  hsv_h: 0.005
+  hsv_s: 0.10
+  hsv_v: 0.25
+  flipud: 0.10
+  fliplr: 0.50
+  mosaic: 0.50
+  close_mosaic: 15
+  mixup: 0.0
+  copy_paste: 0.0

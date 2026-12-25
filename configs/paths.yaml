@@ -15,12 +15,14 @@ data:
   sanity_check_dir: "data/interim/sanity_check"
   processed_dir: "data/processed"
   track_a_dir: "data/processed/track_a_digitize"
+  track_a_enhanced_dir: "data/processed/track_a_digitize_enhanced"
   track_b_dir: "data/processed/track_b_unified"
   audit_report: "data/interim/dataset_audit_report.md"
 
 configs:
   class_mapping: "configs/class_mapping.yaml"
   dataset_track_a: "configs/dataset_track_a.yaml"
+  dataset_track_a_enhanced: "configs/dataset_track_a_enhanced.yaml"
   dataset_track_b_merged: "configs/dataset_track_b_merged.yaml"
   dataset_track_b_digitize: "configs/dataset_track_b_digitize.yaml"
   dataset_track_b_cghd: "configs/dataset_track_b_cghd.yaml"
@@ -28,7 +30,9 @@ configs:
 
 outputs:
   root_dir: "outputs"
-  runs_dir: "runs"
+  runs_dir: "outputs/runs"
+  smoke_tests_dir: "outputs/smoke_tests"
+  preprocess_demo_dir: "outputs/preprocess_demo"
   figures_dir: "outputs/figures"
   reports_dir: "outputs/reports"
   exports_dir: "outputs/exports"

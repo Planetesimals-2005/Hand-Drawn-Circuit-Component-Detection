@@ -1,0 +1,30 @@
+# Exp07b: Track B Dual-Dataset Joint Generalization (Digitize-HCD + CGHD1152 merged 9-class)
+# Used in Phase 4 to quantify cross-domain generalization gain over Exp07a.
+
+experiment:
+  name: "exp07_track_b_merged"
+  purpose: "Track B 双库联合泛化训练（Digitize-HCD + CGHD1152 统一 9 类），验证多源手绘风格联合训练的跨域泛化增益"
+  changed_vars: "数据集=configs/dataset_track_b_merged.yaml（双库合并 9 类），模型=yolo11s.pt，imgsz=640，batch=16"
+
+model:
+  cfg: null
+  weights: "yolo11s.pt"
+  pretrained_weights: null
+
+data:
+  yaml: "configs/dataset_track_b_merged.yaml"
+
+train:
+  epochs: 100
+  patience: 25
+  imgsz: 640
+  batch: 16
+  workers: 4
+  amp: true
+  seed: 42
+  deterministic: true
+  device: "0"
+  cos_lr: true
+  close_mosaic: 10
+  cache: false
+  plots: true

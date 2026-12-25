@@ -1,0 +1,43 @@
+# Exp06: Core Architecture Improvement — YOLO11s + P2 (stride=4) Small-Object Head @ 1024
+# Loads compatible backbone & upper-FPN weights from official `yolo11s.pt`.
+
+experiment:
+  name: "exp06_track_a_yolo11s_p2_1024"
+  purpose: "核心网络结构改进消融：YOLO11s 增加 P2（stride=4）浅层小目标检测头，缓解小电阻/GND/跨接点漏检"
+  changed_vars: "在 Exp05 基础上将网络替换为 src/models/custom_modules/yolo11s_p2.yaml 并加载 yolo11s.pt 兼容预训练权重，imgsz=1024，batch=4"
+
+model:
+  cfg: "src/models/custom_modules/yolo11s_p2.yaml"
+  weights: null
+  pretrained_weights: "yolo11s.pt"
+
+data:
+  yaml: "configs/dataset_track_a.yaml"
+
+train:
+  epochs: 100
+  patience: 25
+  imgsz: 1024
+  batch: 4
+  workers: 4
+  amp: true
+  seed: 42
+  deterministic: true
+  device: "0"
+  cos_lr: true
+  cache: false
+  plots: true
+  # Same hand-drawn augmentation recipe as Exp05 for controlled architecture ablation
+  degrees: 10.0
+  translate: 0.10
+  scale: 0.35
+  shear: 1.5
+  hsv_h: 0.005
+  hsv_s: 0.10
+  hsv_v: 0.25
+  flipud: 0.10
+  fliplr: 0.50
+  mosaic: 0.50
+  close_mosaic: 15
+  mixup: 0.0
+  copy_paste: 0.0

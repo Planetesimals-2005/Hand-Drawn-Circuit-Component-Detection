@@ -1,0 +1,30 @@
+# Exp03: Larger-Scale Baseline Comparison on Track A (Digitize-HCD 17 classes)
+# Tuned for single NVIDIA RTX 4060 Laptop GPU (8 GB VRAM -> batch=8)
+
+experiment:
+  name: "exp03_track_a_yolo11m_640"
+  purpose: "Track A 大规格模型精度-速度权衡对比（YOLO11m @ 640）"
+  changed_vars: "模型规格=yolo11m.pt（相较 Exp02 升级为 m 规格），imgsz=640，batch=8 适配 8GB 显存"
+
+model:
+  cfg: null
+  weights: "yolo11m.pt"
+  pretrained_weights: null
+
+data:
+  yaml: "configs/dataset_track_a.yaml"
+
+train:
+  epochs: 100
+  patience: 25
+  imgsz: 640
+  batch: 8
+  workers: 4
+  amp: true
+  seed: 42
+  deterministic: true
+  device: "0"
+  cos_lr: true
+  close_mosaic: 10
+  cache: false
+  plots: true

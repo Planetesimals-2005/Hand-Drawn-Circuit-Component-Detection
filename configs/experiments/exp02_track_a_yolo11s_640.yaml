@@ -1,0 +1,30 @@
+# Exp02: Core Baseline on Track A (Digitize-HCD 17 classes)
+# Tuned for single NVIDIA RTX 4060 Laptop GPU (8 GB VRAM)
+
+experiment:
+  name: "exp02_track_a_yolo11s_640"
+  purpose: "Track A 核心基准模型（YOLO11s @ 640），作为全部后续消融的参照基线"
+  changed_vars: "模型规格=yolo11s.pt（相较 Exp01 升级为 s 规格），imgsz=640，batch=16"
+
+model:
+  cfg: null
+  weights: "yolo11s.pt"
+  pretrained_weights: null
+
+data:
+  yaml: "configs/dataset_track_a.yaml"
+
+train:
+  epochs: 100
+  patience: 25
+  imgsz: 640
+  batch: 16
+  workers: 4
+  amp: true
+  seed: 42
+  deterministic: true
+  device: "0"
+  cos_lr: true
+  close_mosaic: 10
+  cache: false
+  plots: true

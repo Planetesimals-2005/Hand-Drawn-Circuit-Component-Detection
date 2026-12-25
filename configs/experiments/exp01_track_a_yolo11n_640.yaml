@@ -1,0 +1,30 @@
+# Exp01: Lightweight Baseline on Track A (Digitize-HCD 17 classes)
+# Tuned for single NVIDIA RTX 4060 Laptop GPU (8 GB VRAM)
+
+experiment:
+  name: "exp01_track_a_yolo11n_640"
+  purpose: "Track A 轻量级基准模型对比（YOLO11n @ 640）"
+  changed_vars: "模型规格=yolo11n.pt，imgsz=640，batch=16，标准默认数据增强"
+
+model:
+  cfg: null
+  weights: "yolo11n.pt"
+  pretrained_weights: null
+
+data:
+  yaml: "configs/dataset_track_a.yaml"
+
+train:
+  epochs: 100
+  patience: 25
+  imgsz: 640
+  batch: 16
+  workers: 4
+  amp: true
+  seed: 42
+  deterministic: true
+  device: "0"
+  cos_lr: true
+  close_mosaic: 10
+  cache: false
+  plots: true
