@@ -49,7 +49,7 @@
 - [x] **Phase 2**：双轨数据集构建与防泄漏验证
 - [x] **Phase 3**：训练框架、冒烟测试与消融配置
 - [x] **Phase 4**：深度评估、错漏检归因与论文出图
-- [ ] **Phase 5**：可视化检测系统集成与端到端测试
+- [x] **Phase 5**：可视化检测系统集成与端到端测试
 
 ## 快速开始
 
@@ -60,16 +60,24 @@
 ```powershell
 conda create -n hcd-yolo python=3.11 -y
 conda activate hcd-yolo
-pip install torch torchvision --index-url https://download.pytorch.org/whl/cu124
+pip install torch torchvision --index-url https://download.pytorch.org/whl/cu128
 pip install -r "requirements.txt"
 ```
 
-### 2. 运行只读数据体检
-
-将原始数据集分别放入 `data/raw/digitize_hcd/` 与 `data/raw/cghd1152/` 后执行：
+### 2. 一键启动可视化检测系统
 
 ```powershell
-python "src/data/inspect_datasets.py"
+# 方式 A：直接启动 FastAPI Web 服务（浏览器访问 http://127.0.0.1:8000）
+conda activate hcd-yolo
+uvicorn app.server:app --host 127.0.0.1 --port 8000
+
+# 方式 B：一键启动器（检测到 pywebview 则打开原生桌面窗口，否则自动打开默认浏览器）
+conda activate hcd-yolo
+python "app/desktop_launcher.py"
 ```
 
-体检报告将自动生成至 `data/interim/dataset_audit_report.md`。
+### 3. 运行全量自动化测试
+
+```powershell
+pytest -v "tests/test_data_leakage.py" "tests/test_inference_api.py"
+```

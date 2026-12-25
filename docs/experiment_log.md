@@ -148,3 +148,28 @@
   1. **高分辨率显著攻克精细箭头歧义**：`Exp04 (1024)` 相比 `Exp02 (640)` 在 `MOSFET-N` 上 mAP@0.5:0.95 提升 **`+0.0934`** (`0.6543 → 0.7477`)，在 `MOSFET-P` 上提升 **`+0.0944`** (`0.7044 → 0.7988`)，以不到一半参数量（9.43M vs 20.07M）超过 `YOLO11m @ 640`。
   2. **真实数据集标签噪声归因**：`Exp04` 中占总 FP 74.5% 的类别混淆里，`Inductor → Resistor` 高达 **15 次**；人工核查 `top_fp_02_digitize_circuit_808.jpg` 发现，多处标注为 `Inductor` 的符号旁手写阻值明确为 `1 kΩ`，模型实际正确预测为 `Resistor`，揭示了原始 Digitize-HCD 数据集存在部分人工标注噪声（`Exp04` 在该样本上并非真正误判）。
   3. **后续方向**：可直接基于 `Exp04` 开展 `Exp05`/`Exp06` 消融及 `Exp07` Track B 跨数据集域偏移实验（`cross_domain_eval.py` 已就绪），或进入 Phase 5 可视化检测系统集成。
+
+---
+
+### [2026-12-26] Phase 5 — 解耦双后端推理引擎、FastAPI 后端与现代学术风 Web 检测系统
+- **实验目的**：完成算法推理与界面的彻底解耦，交付支持 `.pt` (GPU) / `.onnx` (CPU) 双后端切换、手绘预处理对比、交互式 Canvas 矢量检测框、BOM 联动高亮、批量检测与 PNG/CSV/JSON 一键导出的可视化检测系统，并通过全量端到端测试。
+- **新增模块**：
+  - `src/inference/engine.py`（`CircuitDetectionEngine`：自动发现权重、线程安全加载缓存、双后端统一推理、`raw`/`clahe`/`shadow_clean` 预处理集成、BOM 统计、服务端高清标注渲染与 UTF-8-SIG CSV 导出）
+  - `app/server.py`（FastAPI REST API：`/api/health`、`/api/models`、`/api/samples`、`/api/detect`、`/api/detect_batch`、`/api/export` + 托管 `app/static/`）
+  - `app/desktop_launcher.py`（优先使用 `pywebview` 原生桌面窗口，未安装时自动拉起系统默认浏览器）
+  - `app/static/{index.html,style.css,app.js}`（零 Node 依赖学术风三栏式单页前端）
+  - `tests/test_inference_api.py`（10 项 FastAPI 与双后端一致性端到端测试）
+- **验证命令**：
+  ```powershell
+  pytest -v "tests/test_data_leakage.py" "tests/test_inference_api.py"
+  ```
+- **实测结果**：
+  - **自动化测试**：`tests/test_data_leakage.py` (12 项) + `tests/test_inference_api.py` (10 项) = **22/22 全部通过（11.20s）**。
+  - **实时服务探活（`uvicorn`）**：自动发现 5 个模型权重（4 个 `.pt GPU` + 1 个 `.onnx CPU`）及 4 张只读测试样图；`/api/detect` 在 `dig_white_1 (raw)` 检出 6 个元件，在跨数据集强阴影样图 `cghd_shadow_1 (shadow_clean)` 精确检出 `Capacitor×1, Inductor×1, Resistor×1, V-AC×1`（4/4 完整命中，预处理 143.54 ms，推理 80.99 ms）。
+- **一键启动命令**：
+  ```powershell
+  # 方式 1：Web 服务（默认 http://127.0.0.1:8000）
+  uvicorn app.server:app --host 127.0.0.1 --port 8000
+  # 方式 2：桌面 / 自动开浏览器启动器
+  python "app/desktop_launcher.py"
+  ```

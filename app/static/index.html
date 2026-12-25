@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>手绘电路图元器件检测系统 · YOLO11</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-badge">⚡</div>
+      <div>
+        <h1>手绘电路图元器件检测系统</h1>
+        <p class="brand-sub">YOLO11 双后端解耦推理平台 · 预处理增强与 BOM 智能统计</p>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <span id="hwStatusPill" class="status-pill status-loading">正在检测环境…</span>
+      <button id="openBatchModalBtn" class="btn btn-secondary btn-sm" hidden>批量报告</button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- Left Control Panel -->
+    <aside class="panel panel-left">
+      <section class="card">
+        <div class="card-title">模型与推理后端</div>
+        <label class="field-label" for="modelSelect">选择模型权重</label>
+        <select id="modelSelect" class="select-input"></select>
+        <div id="modelMeta" class="field-hint">正在加载可用模型…</div>
+      </section>
+
+      <section class="card">
+        <div class="card-title">检测阈值参数</div>
+        <div class="slider-row">
+          <div class="slider-header">
+            <label for="confSlider">置信度阈值 (Confidence)</label>
+            <span id="confValue" class="slider-value">0.25</span>
+          </div>
+          <input id="confSlider" type="range" min="0.05" max="0.95" step="0.01" value="0.25" />
+        </div>
+        <div class="slider-row">
+          <div class="slider-header">
+            <label for="iouSlider">NMS IoU 阈值</label>
+            <span id="iouValue" class="slider-value">0.60</span>
+          </div>
+          <input id="iouSlider" type="range" min="0.10" max="0.90" step="0.01" value="0.60" />
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-title">手绘图像预处理</div>
+        <div class="radio-group" id="preprocessGroup">
+          <label class="radio-card active">
+            <input type="radio" name="preprocess" value="raw" checked />
+            <div>
+              <strong>原图 (Raw)</strong>
+              <span>保留原始输入直接推理</span>
+            </div>
+          </label>
+          <label class="radio-card">
+            <input type="radio" name="preprocess" value="clahe" />
+            <div>
+              <strong>CLAHE 对比度</strong>
+              <span>LAB 亮度通道局部增强</span>
+            </div>
+          </label>
+          <label class="radio-card">
+            <input type="radio" name="preprocess" value="shadow_clean" />
+            <div>
+              <strong>去阴影 (Shadow-Clean)</strong>
+              <span>消除拍照阴影并强化浅笔迹</span>
+            </div>
+          </label>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-title">图像导入与批量检测</div>
+        <div id="dropZone" class="dropzone" tabindex="0">
+          <div class="dropzone-icon">📤</div>
+          <div class="dropzone-title">拖拽或点击上传电路图</div>
+          <div class="dropzone-hint">支持 JPG / PNG / BMP / WEBP</div>
+          <input id="singleFileInput" type="file" accept="image/*" hidden />
+        </div>
+        <div class="upload-actions">
+          <button id="batchUploadBtn" class="btn btn-secondary btn-block">📚 批量上传检测 (多图)</button>
+          <input id="batchFileInput" type="file" accept="image/*" multiple hidden />
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-title">内置演示样图 (只读测试集)</div>
+        <div id="sampleGrid" class="sample-grid"></div>
+      </section>
+    </aside>
+
+    <!-- Center Interactive Canvas -->
+    <section class="canvas-panel">
+      <div class="canvas-toolbar">
+        <div class="segmented" id="viewModeSwitch">
+          <button class="seg-btn" data-mode="raw">原图</button>
+          <button class="seg-btn" data-mode="enhanced">预处理图</button>
+          <button class="seg-btn active" data-mode="overlay">检测叠加</button>
+        </div>
+        <div class="canvas-info">
+          <span id="currentImageLabel" class="image-label">未加载图像</span>
+          <button id="highlightClearBtn" class="highlight-chip" hidden></button>
+        </div>
+        <div class="zoom-controls">
+          <button id="zoomOutBtn" class="icon-btn" title="缩小">−</button>
+          <span id="zoomReadout" class="zoom-readout">100%</span>
+          <button id="zoomInBtn" class="icon-btn" title="放大">+</button>
+          <button id="zoomResetBtn" class="btn btn-ghost btn-sm" title="复位视图">复位</button>
+        </div>
+      </div>
+
+      <div class="canvas-stage" id="canvasStage">
+        <canvas id="resultCanvas"></canvas>
+        <div id="canvasOverlayMsg" class="canvas-placeholder">请上传手绘电路图或点击左侧示例图开始检测</div>
+        <div id="loadingBanner" class="loading-banner" hidden>
+          <span class="spinner"></span>
+          <span>正在执行预处理与目标检测…</span>
+        </div>
+      </div>
+
+      <div class="canvas-footer">
+        <span>操作提示：滚轮无级缩放 · 左键拖拽平移 · 悬停或点击右侧 BOM 类别可高亮对应元器件</span>
+        <span id="coordInfo">尺寸：—</span>
+      </div>
+    </section>
+
+    <!-- Right Statistics & Export Panel -->
+    <aside class="panel panel-right">
+      <section class="card">
+        <div class="card-title">推理性能指标</div>
+        <div class="metrics-grid">
+          <div class="metric-box">
+            <div class="metric-label">推理耗时</div>
+            <div id="metricInferMs" class="metric-value">—</div>
+            <div id="metricPreMs" class="metric-sub">预处理 — ms</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">估算帧率</div>
+            <div id="metricFps" class="metric-value">—</div>
+            <div class="metric-sub">FPS (纯推理)</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">检测总数</div>
+            <div id="metricTotal" class="metric-value accent">—</div>
+            <div id="metricClasses" class="metric-sub">— 类元器件</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">当前后端</div>
+            <div id="metricBackend" class="metric-value metric-backend">—</div>
+            <div id="metricImgsz" class="metric-sub">imgsz —</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card bom-card">
+        <div class="card-title-row">
+          <div class="card-title" style="margin-bottom:0">元器件清单 (BOM)</div>
+          <span class="hint-tag">点击锁定高亮</span>
+        </div>
+        <div class="bom-scroll">
+          <table class="bom-table">
+            <thead>
+              <tr>
+                <th>元器件类别</th>
+                <th class="num">数量</th>
+                <th class="num">均置信度</th>
+              </tr>
+            </thead>
+            <tbody id="bomTableBody">
+              <tr><td colspan="3" class="empty-cell">暂无检测结果</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-title">结果一键导出</div>
+        <div class="export-stack">
+          <button id="exportPngBtn" class="btn btn-primary btn-block" disabled>导出高清标注图 (PNG)</button>
+          <button id="exportCsvBtn" class="btn btn-secondary btn-block" disabled>导出 BOM 统计表 (CSV)</button>
+          <button id="exportJsonBtn" class="btn btn-secondary btn-block" disabled>导出结构化结果 (JSON)</button>
+        </div>
+      </section>
+    </aside>
+  </main>
+
+  <!-- Batch Results Modal -->
+  <div id="batchModal" class="modal-backdrop" hidden>
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h2>批量检测汇总报告</h2>
+          <p id="batchModalSubtitle" class="modal-sub">—</p>
+        </div>
+        <button id="closeBatchModalBtn" class="icon-btn">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="batch-stats-row">
+          <div class="batch-stat"><span class="label">处理图像数</span><strong id="batchTotalImgs">0</strong></div>
+          <div class="batch-stat"><span class="label">累计检出元器件</span><strong id="batchTotalCount">0</strong></div>
+          <div class="batch-stat"><span class="label">总推理耗时</span><strong id="batchTotalMs">0 ms</strong></div>
+        </div>
+        <h3>汇总 BOM 清单</h3>
+        <table class="bom-table">
+          <thead>
+            <tr><th>类别名称</th><th class="num">总数量</th><th class="num">加权平均置信度</th></tr>
+          </thead>
+          <tbody id="batchAggBomBody"></tbody>
+        </table>
+        <h3 style="margin-top:16px">逐图检测明细</h3>
+        <table class="bom-table">
+          <thead>
+            <tr><th>文件名</th><th class="num">检出数</th><th class="num">推理耗时 (ms)</th><th>主要元器件</th></tr>
+          </thead>
+          <tbody id="batchItemsBody"></tbody>
+        </table>
+      </div>
+      <div class="modal-footer">
+        <button id="batchExportCsvBtn" class="btn btn-secondary">导出汇总 CSV</button>
+        <button id="batchExportJsonBtn" class="btn btn-primary">导出完整 JSON</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" hidden></div>
+  <script src="/static/app.js"></script>
+</body>
+</html>
