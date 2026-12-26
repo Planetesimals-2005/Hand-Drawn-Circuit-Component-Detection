@@ -59,3 +59,8 @@ desktop.ini
 .idea/
 *.swp
 *.swo
+
+# IDE configurations
+.idea/
+.vscode/
+*.iml

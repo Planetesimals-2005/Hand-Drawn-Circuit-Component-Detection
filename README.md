@@ -30,6 +30,8 @@
 ├── docs/
 │   └── experiment_log.md       # 结构化实验日志
 ├── outputs/                    # 图表、评估报告与导出文件（已忽略）
+├── scripts/
+│   └── run_experiments.py      # 交互式与 CLI 实验队列调度器
 ├── src/
 │   ├── data/                   # 数据体检、转换与划分
 │   ├── preprocess/             # 电路图增强与预处理
@@ -39,6 +41,9 @@
 │   ├── inference/              # 解耦推理引擎（.pt / .onnx）
 │   └── utils/                  # 通用工具
 ├── tests/                      # 防泄漏测试与 API 端到端测试
+├── start_app.bat               # 双击一键启动桌面/浏览器检测系统
+├── run_experiments.bat         # 双击一键打开实验队列调度菜单
+├── run_tests.bat               # 双击一键运行全量 pytest 校验
 ├── AGENTS.md                   # 项目工程与科研规范
 └── requirements.txt            # 核心依赖清单
 ```
@@ -64,19 +69,34 @@ pip install torch torchvision --index-url https://download.pytorch.org/whl/cu128
 pip install -r "requirements.txt"
 ```
 
-### 2. 一键启动可视化检测系统
+### 2. Windows 一键双击入口（推荐用于答辩演示与挂机实验）
+
+以下 `.bat` 脚本均无硬编码绝对路径，自动动态定位 `hcd-yolo` 环境并兼容含空格项目路径：
+
+| 脚本 | 用途 | 等价命令行 |
+| :--- | :--- | :--- |
+| **`start_app.bat`** | 一键启动可视化检测系统（已装 `pywebview` 自动弹出原生桌面窗口，否则打开默认浏览器） | `python "app/desktop_launcher.py"` |
+| **`run_experiments.bat`** | 一键打开实验队列交互菜单（支持挂机跑 `Exp05~Exp07`、断点续跑、自动评估与 300 DPI 出图） | `python "scripts/run_experiments.py"` |
+| **`run_tests.bat`** | 一键运行全量 `pytest`（含双轨防泄漏与推理 API 端到端测试） | `pytest -v` |
+
+> 队列调度器也支持命令行快捷参数：
+> - 预览待跑清单（不启动训练）：`python "scripts/run_experiments.py" --dry-run`
+> - 直接执行指定预设：`python "scripts/run_experiments.py" --preset 4`（支持 `1~6`，可加 `--force` 强制重跑）
+> - 非阻塞测试调用（适合脚本）：`run_tests.bat --no-pause`
+
+### 3. 手动命令行启动（可选）
 
 ```powershell
-# 方式 A：直接启动 FastAPI Web 服务（浏览器访问 http://127.0.0.1:8000）
+# 启动 FastAPI Web 服务（浏览器访问 http://127.0.0.1:8000）
 conda activate hcd-yolo
 uvicorn app.server:app --host 127.0.0.1 --port 8000
 
-# 方式 B：一键启动器（检测到 pywebview 则打开原生桌面窗口，否则自动打开默认浏览器）
+# 或运行桌面/浏览器启动器
 conda activate hcd-yolo
 python "app/desktop_launcher.py"
 ```
 
-### 3. 运行全量自动化测试
+### 4. 运行全量自动化测试
 
 ```powershell
 pytest -v "tests/test_data_leakage.py" "tests/test_inference_api.py"

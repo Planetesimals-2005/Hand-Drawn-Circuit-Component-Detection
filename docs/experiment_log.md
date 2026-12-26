@@ -173,3 +173,16 @@
   # 方式 2：桌面 / 自动开浏览器启动器
   python "app/desktop_launcher.py"
   ```
+
+---
+
+### [2026-12-26] Windows 一键实验队列调度器与双击启动脚本体系
+- **目的**：补充可移植、无硬编码绝对路径的实验队列调度器及 3 个纯英文 `.bat` 双击入口，支撑后续一键挂机完成 `Exp05~Exp07`、自动刷新 300 DPI 图表及答辩现场一键演示。
+- **新增文件**：
+  - `scripts/run_experiments.py`（支持交互式菜单、`--preset 1~6`、`--config`、`--dry-run`、`--force`、`--continue-on-error`、断点自动跳过与控制台/文件双写实时日志）
+  - `configs/experiments/exp05b_track_a_yolo11s_1024_shadow_clean.yaml`（供预设 `[2]` 运行去阴影预处理消融）
+  - `start_app.bat`、`run_experiments.bat`、`run_tests.bat`（动态定位 Conda `hcd-yolo` 环境，兼容含空格路径，支持 `--no-pause`）
+- **验证结果**：
+  - 零硬编码路径与 CRLF UTF-8 检查通过。
+  - `python "scripts/run_experiments.py" --dry-run`（预设 1/2/3/4/5）与 `run_experiments.bat --no-pause --preset 1 --dry-run` 均准确识别已完成实验（`Exp01~Exp04` 自动 `[SKIP]`）与待跑任务。
+  - `cmd /c "run_tests.bat --no-pause"` 动态定位 `hcd-yolo` 成功，**22/22 `pytest` 全部通过（26.58s）**。
