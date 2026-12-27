@@ -186,3 +186,55 @@
   - 零硬编码路径与 CRLF UTF-8 检查通过。
   - `python "scripts/run_experiments.py" --dry-run`（预设 1/2/3/4/5）与 `run_experiments.bat --no-pause --preset 1 --dry-run` 均准确识别已完成实验（`Exp01~Exp04` 自动 `[SKIP]`）与待跑任务。
   - `cmd /c "run_tests.bat --no-pause"` 动态定位 `hcd-yolo` 成功，**22/22 `pytest` 全部通过（26.58s）**。
+
+---
+
+### [2026-12-27] exp05_track_a_yolo11s_1024_handdrawn_aug
+- **实验目的**：面向手绘单色电路图的定制数据增强消融（支持切换 dataset_track_a_enhanced.yaml 做去阴影预处理消融）
+- **变更变量**：在 Exp04 基础上：degrees=10.0、scale=0.35、大幅降低 hsv_h=0.005 / hsv_s=0.10、适度下调 mosaic=0.5 且 close_mosaic=15
+- **复现命令**：
+  ```powershell
+  python "src/models/train.py" --config "configs/experiments/exp05_track_a_yolo11s_1024_handdrawn_aug.yaml"
+  ```
+- **结果路径**：`outputs/runs/exp05_track_a_yolo11s_1024_handdrawn_aug`（权重：`outputs/runs/exp05_track_a_yolo11s_1024_handdrawn_aug/weights/best.pt`）
+- **核心指标（Val 实测）**：Precision=`0.9844` | Recall=`0.9899` | mAP@0.5=`0.9892` | mAP@0.5:0.95=`0.7889` | Params=`9.43M` | GFLOPs=`56.05` | Infer=`7.49 ms/img` | Peak VRAM=`2629 MiB` | Time=`3609.6 s`
+- **待分析发现 / 下一步**：待在 Phase 4 结合 Test 集分尺度评估与错漏检归因进行深入分析。
+
+---
+
+### [2026-12-27] exp06_track_a_yolo11s_p2_1024
+- **实验目的**：核心网络结构改进消融：YOLO11s 增加 P2（stride=4）浅层小目标检测头，缓解小电阻/GND/跨接点漏检
+- **变更变量**：在 Exp05 基础上将网络替换为 src/models/custom_modules/yolo11s_p2.yaml 并加载 yolo11s.pt 兼容预训练权重，imgsz=1024，batch=4
+- **复现命令**：
+  ```powershell
+  python "src/models/train.py" --config "configs/experiments/exp06_track_a_yolo11s_p2_1024.yaml"
+  ```
+- **结果路径**：`outputs/runs/exp06_track_a_yolo11s_p2_1024`（权重：`outputs/runs/exp06_track_a_yolo11s_p2_1024/weights/best.pt`）
+- **核心指标（Val 实测）**：Precision=`0.9787` | Recall=`0.9827` | mAP@0.5=`0.9865` | mAP@0.5:0.95=`0.7743` | Params=`9.58M` | GFLOPs=`75.05` | Infer=`11.95 ms/img` | Peak VRAM=`4076 MiB` | Time=`5879.8 s`
+- **待分析发现 / 下一步**：待在 Phase 4 结合 Test 集分尺度评估与错漏检归因进行深入分析。
+
+---
+
+### [2026-12-27] exp07_track_b_digitize_only
+- **实验目的**：Track B 单库训练基线（仅 Digitize-HCD 9 类），用于跨数据集零样本域偏移评测（在 CGHD1152 测试集直接评测）
+- **变更变量**：数据集=configs/dataset_track_b_digitize.yaml（9 类），模型=yolo11s.pt，imgsz=640，batch=16
+- **复现命令**：
+  ```powershell
+  python "src/models/train.py" --config "configs/experiments/exp07_track_b_digitize_only.yaml"
+  ```
+- **结果路径**：`outputs/runs/exp07_track_b_digitize_only`（权重：`outputs/runs/exp07_track_b_digitize_only/weights/best.pt`）
+- **核心指标（Val 实测）**：Precision=`0.9902` | Recall=`0.9940` | mAP@0.5=`0.9905` | mAP@0.5:0.95=`0.7653` | Params=`9.43M` | GFLOPs=`21.68` | Infer=`3.54 ms/img` | Peak VRAM=`3886 MiB` | Time=`1069.8 s`
+- **待分析发现 / 下一步**：待在 Phase 4 结合 Test 集分尺度评估与错漏检归因进行深入分析。
+
+---
+
+### [2026-12-27] exp07_track_b_merged
+- **实验目的**：Track B 双库联合泛化训练（Digitize-HCD + CGHD1152 统一 9 类），验证多源手绘风格联合训练的跨域泛化增益
+- **变更变量**：数据集=configs/dataset_track_b_merged.yaml（双库合并 9 类），模型=yolo11s.pt，imgsz=640，batch=16
+- **复现命令**：
+  ```powershell
+  python "src/models/train.py" --config "configs/experiments/exp07_track_b_merged.yaml"
+  ```
+- **结果路径**：`outputs/runs/exp07_track_b_merged`（权重：`outputs/runs/exp07_track_b_merged/weights/best.pt`）
+- **核心指标（Val 实测）**：Precision=`0.9564` | Recall=`0.9372` | mAP@0.5=`0.9573` | mAP@0.5:0.95=`0.7265` | Params=`9.43M` | GFLOPs=`21.68` | Infer=`3.23 ms/img` | Peak VRAM=`3922 MiB` | Time=`2214.8 s`
+- **待分析发现 / 下一步**：待在 Phase 4 结合 Test 集分尺度评估与错漏检归因进行深入分析。
