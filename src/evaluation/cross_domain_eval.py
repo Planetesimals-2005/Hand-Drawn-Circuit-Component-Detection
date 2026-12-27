@@ -42,17 +42,25 @@ def compute_domain_shift_summary(in_report: dict[str, Any], cross_report: dict[s
     for cname in sorted(in_cls_map.keys()):
         ri = in_cls_map[cname]
         rc = cr_cls_map.get(cname, {"ap50": 0.0, "ap50_95": 0.0, "gt_instances": 0})
+        in_gt = int(ri["gt_instances"])
+        cr_gt = int(rc["gt_instances"])
+        in_ap50 = float(ri["ap50"]) if in_gt > 0 else None
+        cr_ap50 = float(rc["ap50"]) if cr_gt > 0 else None
+        d_ap50 = round(cr_ap50 - in_ap50, 5) if (in_ap50 is not None and cr_ap50 is not None) else None
+        in_ap = float(ri["ap50_95"]) if in_gt > 0 else None
+        cr_ap = float(rc["ap50_95"]) if cr_gt > 0 else None
+        d_ap = round(cr_ap - in_ap, 5) if (in_ap is not None and cr_ap is not None) else None
         per_class_shift.append(
             {
                 "class_name": cname,
-                "in_domain_gt": ri["gt_instances"],
-                "cross_domain_gt": rc["gt_instances"],
-                "in_domain_ap50": ri["ap50"],
-                "cross_domain_ap50": rc["ap50"],
-                "delta_ap50": round(rc["ap50"] - ri["ap50"], 5),
-                "in_domain_ap50_95": ri["ap50_95"],
-                "cross_domain_ap50_95": rc["ap50_95"],
-                "delta_ap50_95": round(rc["ap50_95"] - ri["ap50_95"], 5),
+                "in_domain_gt": in_gt,
+                "cross_domain_gt": cr_gt,
+                "in_domain_ap50": in_ap50,
+                "cross_domain_ap50": cr_ap50,
+                "delta_ap50": d_ap50,
+                "in_domain_ap50_95": in_ap,
+                "cross_domain_ap50_95": cr_ap,
+                "delta_ap50_95": d_ap,
             }
         )
 
@@ -77,7 +85,10 @@ def compute_domain_shift_summary(in_report: dict[str, Any], cross_report: dict[s
             "retention_map50_pct": _ratio(cr_ov["map50"], in_ov["map50"]),
             "retention_map50_95_pct": _ratio(cr_ov["map50_95"], in_ov["map50_95"]),
         },
-        "per_class_shift": sorted(per_class_shift, key=lambda x: x["delta_ap50_95"]),
+        "per_class_shift": sorted(
+            per_class_shift,
+            key=lambda x: (x["delta_ap50_95"] is None, x["delta_ap50_95"] if x["delta_ap50_95"] is not None else 0.0),
+        ),
     }
 
 
@@ -106,16 +117,35 @@ def render_cross_domain_markdown(exp_name: str, weights_rel: str, img_sz: int, s
         f"**{ds['delta_map50']:+.4f}** ({ds['retention_map50_pct']:.1f}%) | "
         f"**{ds['delta_map50_95']:+.4f}** ({ds['retention_map50_95_pct']:.1f}%) |",
         "",
-        "## 2. 逐类别跨域偏移明细（按 ΔmAP@0.5:0.95 升序）",
+        "## 2. 逐类别跨域偏移明细（按 ΔmAP@0.5:0.95 升序，无样本类置底）",
         "",
-        "| 类别 | In-Domain AP@0.5 | Cross-Domain AP@0.5 | ΔAP@0.5 | In-Domain AP@0.5:0.95 | Cross-Domain AP@0.5:0.95 | ΔAP@0.5:0.95 |",
-        "| :--- | ---: | ---: | ---: | ---: | ---: | ---: |",
+        "| 类别 | In-Domain GT | In-Domain AP@0.5 | Cross-Domain GT | Cross-Domain AP@0.5 | ΔAP@0.5 | In-Domain AP@0.5:0.95 | Cross-Domain AP@0.5:0.95 | ΔAP@0.5:0.95 |",
+        "| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
     ]
+    def _fmt_ap(val: float | None, gt: int) -> str:
+        return "N/A (GT=0)" if (gt == 0 or val is None) else f"{val:.4f}"
+
+    def _fmt_delta(val: float | None) -> str:
+        return "N/A" if val is None else f"{val:+.4f}"
+
+    has_zero_gt = False
     for row in summary["per_class_shift"]:
+        in_gt = int(row["in_domain_gt"])
+        cr_gt = int(row["cross_domain_gt"])
+        if in_gt == 0 or cr_gt == 0:
+            has_zero_gt = True
         lines.append(
-            f"| `{row['class_name']}` | {row['in_domain_ap50']:.4f} | {row['cross_domain_ap50']:.4f} | "
-            f"{row['delta_ap50']:+.4f} | {row['in_domain_ap50_95']:.4f} | {row['cross_domain_ap50_95']:.4f} | "
-            f"{row['delta_ap50_95']:+.4f} |"
+            f"| `{row['class_name']}` | {in_gt} | {_fmt_ap(row['in_domain_ap50'], in_gt)} | "
+            f"{cr_gt} | {_fmt_ap(row['cross_domain_ap50'], cr_gt)} | {_fmt_delta(row['delta_ap50'])} | "
+            f"{_fmt_ap(row['in_domain_ap50_95'], in_gt)} | {_fmt_ap(row['cross_domain_ap50_95'], cr_gt)} | "
+            f"{_fmt_delta(row['delta_ap50_95'])} |"
+        )
+    if has_zero_gt:
+        lines.extend(
+            [
+                "",
+                "> 注：标为 `N/A (GT=0)` 的类别在该测试域中无真实标注实例，不参与逐类域偏移 Δ 计算。",
+            ]
         )
     lines.append("")
     return "\n".join(lines)

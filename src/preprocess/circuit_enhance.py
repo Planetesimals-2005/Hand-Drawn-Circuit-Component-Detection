@@ -28,6 +28,10 @@ import numpy as np
 import pandas as pd
 import yaml
 
+# Clean publication CJK font configuration (Windows prioritizes Microsoft YaHei / SimHei)
+plt.rcParams["font.sans-serif"] = ["Microsoft YaHei", "SimHei", "DejaVu Sans"]
+plt.rcParams["axes.unicode_minus"] = False
+
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
@@ -221,7 +225,7 @@ def generate_comparison_demos(
             dig_scored.append((score, str(row.image_id), p))
     dig_scored.sort(key=lambda x: x[0])
     for _, img_id, p in dig_scored[:num_digitize]:
-        selected.append(("Digitize-HCD (Faint/Low-Contrast)", img_id, p))
+        selected.append(("Digitize-HCD（浅笔迹/低对比度）", img_id, p))
 
     # 2. Pick strongest lighting-shadow samples from CGHD1152 (Track B val/test)
     if (track_b_dir / "split_manifest.csv").exists():
@@ -241,7 +245,7 @@ def generate_comparison_demos(
                 seen_groups.add(str(row.group_key))
         cghd_scored.sort(key=lambda x: x[0], reverse=True)
         for _, img_id, p in cghd_scored[:num_cghd]:
-            selected.append(("CGHD1152 (Mobile Shadow)", img_id, p))
+            selected.append(("CGHD1152（手机实拍阴影）", img_id, p))
 
     saved_paths: list[Path] = []
     for idx, (tag, img_id, img_path) in enumerate(selected, start=1):
@@ -260,9 +264,9 @@ def generate_comparison_demos(
         bgr_clean = enhance_circuit_image(bgr_vis, mode="shadow_clean")
 
         panels = [
-            ("Raw Original", cv2.cvtColor(bgr_vis, cv2.COLOR_BGR2RGB)),
-            ("LAB CLAHE", cv2.cvtColor(bgr_clahe, cv2.COLOR_BGR2RGB)),
-            ("Shadow-Clean (Morph + CLAHE)", cv2.cvtColor(bgr_clean, cv2.COLOR_BGR2RGB)),
+            ("原始图像", cv2.cvtColor(bgr_vis, cv2.COLOR_BGR2RGB)),
+            ("LAB 局部对比度增强", cv2.cvtColor(bgr_clahe, cv2.COLOR_BGR2RGB)),
+            ("形态学去阴影增强", cv2.cvtColor(bgr_clean, cv2.COLOR_BGR2RGB)),
         ]
 
         aspect = bgr_vis.shape[1] / float(bgr_vis.shape[0])
@@ -271,9 +275,9 @@ def generate_comparison_demos(
         fig, axes = plt.subplots(1, 3, figsize=(fig_w, fig_h))
         for ax, (title, rgb) in zip(axes, panels):
             ax.imshow(rgb)
-            ax.set_title(title, fontsize=11, fontweight="bold", pad=8)
+            ax.set_title(title, fontsize=12, fontweight="bold", pad=8)
             ax.axis("off")
-        fig.suptitle(f"{tag} — {img_id} ({w}x{h})", fontsize=12, fontweight="bold", y=0.98)
+        fig.suptitle(f"{tag} — {img_id} ({w}×{h})", fontsize=12.8, fontweight="bold", y=0.98)
         fig.tight_layout(rect=[0, 0, 1, 0.94])
 
         out_path = output_dir / f"demo_{idx:02d}_{img_id}_compare.png"

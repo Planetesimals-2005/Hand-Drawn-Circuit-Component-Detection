@@ -48,9 +48,29 @@ from src.evaluation.evaluate import (
     safe_rel,
 )
 
-# Clean publication font fallback
-plt.rcParams["font.sans-serif"] = ["DejaVu Sans", "Microsoft YaHei", "SimHei"]
+# Clean publication CJK font configuration (Windows prioritizes Microsoft YaHei / SimHei)
+plt.rcParams["font.sans-serif"] = ["Microsoft YaHei", "SimHei", "DejaVu Sans"]
 plt.rcParams["axes.unicode_minus"] = False
+
+CLASS_CN_COMPACT: dict[str, str] = {
+    "Resistor": "电阻",
+    "Inductor": "电感",
+    "Capacitor": "电容",
+    "GND": "接地",
+    "Wire Crossover": "导线跨接",
+    "V-DC": "直流电压源",
+    "Diode": "二极管",
+    "I-DC": "直流电流源",
+    "Op-Amp": "运算放大器",
+    "V-DC (one port)": "单端直流电源",
+    "BJT-NPN": "NPN三极管",
+    "V-AC": "交流电压源",
+    "Zener Diode": "稳压二极管",
+    "BJT-PNP": "PNP三极管",
+    "I-AC": "交流电流源",
+    "MOSFET-N": "N沟道MOSFET",
+    "MOSFET-P": "P沟道MOSFET",
+}
 
 
 def read_cv2_unicode(path: Path) -> np.ndarray:
@@ -76,12 +96,12 @@ def plot_normalized_confusion_matrix(
     title: str,
 ) -> None:
     """Render 300 DPI row-normalized confusion matrix heatmap (GT rows vs Pred cols)."""
-    labels = class_names + ["Background"]
+    labels = [CLASS_CN_COMPACT.get(c, c) for c in class_names] + ["背景"]
     row_sums = cm_counts.sum(axis=1, keepdims=True)
     cm_norm = np.divide(cm_counts.astype(np.float64), np.maximum(row_sums, 1.0))
 
     n = len(labels)
-    fig_size = max(10.5, n * 0.68)
+    fig_size = max(11.0, n * 0.70)
     fig, ax = plt.subplots(figsize=(fig_size, fig_size * 0.88))
 
     annot = np.empty_like(cm_norm, dtype=object)
@@ -102,15 +122,15 @@ def plot_normalized_confusion_matrix(
         square=True,
         linewidths=0.4,
         linecolor="#e5e7eb",
-        cbar_kws={"shrink": 0.82, "label": "Normalized Proportion (Row-wise)"},
-        annot_kws={"size": 7.5},
+        cbar_kws={"shrink": 0.82, "label": "行归一化比例"},
+        annot_kws={"size": 7.6},
         ax=ax,
     )
-    ax.set_xlabel("Predicted Class", fontsize=11, fontweight="bold", labelpad=10)
-    ax.set_ylabel("Ground Truth Class", fontsize=11, fontweight="bold", labelpad=10)
-    ax.set_title(title, fontsize=12.5, fontweight="bold", pad=14)
-    plt.xticks(rotation=42, ha="right", fontsize=8.5)
-    plt.yticks(rotation=0, fontsize=8.5)
+    ax.set_xlabel("预测类别", fontsize=11.5, fontweight="bold", labelpad=10)
+    ax.set_ylabel("真实类别", fontsize=11.5, fontweight="bold", labelpad=10)
+    ax.set_title(title, fontsize=13.0, fontweight="bold", pad=14)
+    plt.xticks(rotation=40, ha="right", fontsize=9.0)
+    plt.yticks(rotation=0, fontsize=9.0)
     fig.tight_layout()
     out_path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out_path, dpi=300, bbox_inches="tight")
@@ -372,11 +392,16 @@ def run_error_analysis(
             )
 
     cm_path = target_dir / f"confusion_matrix_normalized_{split}.png"
+    split_cn = {"test": "测试集", "val": "验证集", "train": "训练集"}.get(split.lower(), split)
+    if name.lower() == "exp04_track_a_yolo11s_1024":
+        cm_title = f"{split_cn}归一化混淆矩阵 — YOLO11s (1024 高分辨率，conf={conf})"
+    else:
+        cm_title = f"{split_cn}归一化混淆矩阵 — {name} (conf={conf})"
     plot_normalized_confusion_matrix(
         cm,
         class_list,
         cm_path,
-        title=f"Normalized Confusion Matrix — {name} ({split}, conf={conf})",
+        title=cm_title,
     )
 
     top_fp_imgs = sorted(
