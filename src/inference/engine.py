@@ -54,6 +54,76 @@ CLASS_COLORS_HEX: list[str] = [
     "#be123c",  # 16 MOSFET-P - rose
 ]
 
+# Unified Chinese display names covering Track A (17 classes) and Track B (9 classes)
+CLASS_NAME_CN_MAP: dict[str, str] = {
+    # Track A (Digitize-HCD 17 classes)
+    "Resistor": "电阻",
+    "Inductor": "电感",
+    "Capacitor": "电容",
+    "GND": "接地",
+    "Wire Crossover": "导线跨接",
+    "V-DC": "直流电压源",
+    "Diode": "二极管",
+    "I-DC": "直流电流源",
+    "Op-Amp": "运算放大器",
+    "V-DC (one port)": "单端直流电源",
+    "BJT-NPN": "NPN三极管",
+    "V-AC": "交流电压源",
+    "Zener Diode": "稳压二极管",
+    "BJT-PNP": "PNP三极管",
+    "I-AC": "交流电流源",
+    "MOSFET-N": "N沟道MOSFET",
+    "MOSFET-P": "P沟道MOSFET",
+    # Track B (unified 9 classes)
+    "resistor": "电阻",
+    "capacitor": "电容",
+    "inductor": "电感",
+    "diode": "二极管",
+    "transistor": "晶体管",
+    "gnd": "接地",
+    "crossover": "导线跨接",
+    "voltage_source": "电压源",
+    "opamp": "运算放大器",
+}
+_CLASS_NAME_CN_LOWER: dict[str, str] = {k.lower(): v for k, v in CLASS_NAME_CN_MAP.items()}
+
+_CJK_FONT_CANDIDATES: tuple[str, ...] = (
+    r"C:\Windows\Fonts\msyhbd.ttc",
+    r"C:\Windows\Fonts\msyh.ttc",
+    r"C:\Windows\Fonts\simhei.ttf",
+    r"C:\Windows\Fonts\simsun.ttc",
+    "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+    "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc",
+    "/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc",
+    "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc",
+    "/System/Library/Fonts/PingFang.ttc",
+    "/System/Library/Fonts/STHeiti Medium.ttc",
+)
+_CACHED_CJK_FONT_PATH: str | None = None
+_CJK_FONT_SEARCHED: bool = False
+
+
+def get_class_name_cn(class_name: str) -> str:
+    """Return Chinese display name for a component class, falling back to original name."""
+    if not class_name:
+        return ""
+    if class_name in CLASS_NAME_CN_MAP:
+        return CLASS_NAME_CN_MAP[class_name]
+    return _CLASS_NAME_CN_LOWER.get(class_name.lower(), class_name)
+
+
+def _find_cjk_font_path() -> str | None:
+    """Auto-detect an installed CJK font once and cache its path."""
+    global _CACHED_CJK_FONT_PATH, _CJK_FONT_SEARCHED
+    if _CJK_FONT_SEARCHED:
+        return _CACHED_CJK_FONT_PATH
+    _CJK_FONT_SEARCHED = True
+    for cand in _CJK_FONT_CANDIDATES:
+        if Path(cand).is_file():
+            _CACHED_CJK_FONT_PATH = cand
+            return _CACHED_CJK_FONT_PATH
+    return None
+
 
 def hex_to_bgr(hex_color: str) -> tuple[int, int, int]:
     h = hex_color.lstrip("#")
@@ -110,27 +180,75 @@ def _infer_imgsz_from_path(path: Path, is_onnx: bool = False) -> int:
 
 def _infer_track_label(name: str) -> str:
     low = name.lower()
-    if "track_b" in low:
-        return "Track B (9类)"
-    return "Track A (17类)"
+    if "track_b" in low or low.startswith("exp07"):
+        return "跨库9类（实拍通用）"
+    return "单库17类（白纸精识）"
 
 
-def _format_friendly_label(exp_name: str, backend: str, device: str, imgsz: int) -> str:
-    m = re.match(r"exp(\d+)_track_([ab])_(.+)", exp_name, re.IGNORECASE)
-    if m:
-        num = m.group(1)
-        track = m.group(2).upper()
-        tail = m.group(3).upper()
-        tail = (
-            tail.replace("YOLO11N", "YOLO11n")
-            .replace("YOLO11S", "YOLO11s")
-            .replace("YOLO11M", "YOLO11m")
-            .replace("_", " ")
-        )
-        base = f"Exp{num} [Track {track}] {tail}"
-    else:
-        base = exp_name
-    return f"{base} (.{backend} {device} · {imgsz})"
+def _format_model_display_name(exp_name: str, backend: str, device: str, imgsz: int) -> str:
+    """Format human-readable Chinese display name for discovered model weights."""
+    low = exp_name.lower()
+    dev_tag = f"ONNX {device}" if backend == "onnx" else device
+
+    if low == "exp04_track_a_yolo11s_1024":
+        if backend == "pt":
+            return f"【推荐】单库17类 · YOLO11s 高清 1024 ({dev_tag})"
+        return f"单库17类 · YOLO11s 高清 1024 ({dev_tag})"
+    if low == "exp07_track_b_merged":
+        prefix = "【推荐】" if backend == "pt" else ""
+        return f"{prefix}跨库9类 · 双库联合通用 640 ({dev_tag})"
+    if low == "exp07_track_b_digitize_only":
+        return f"跨库9类 · 仅白纸对照模型 640 ({dev_tag})"
+    if low.startswith("exp01"):
+        return f"单库17类 · YOLO11n 轻量基线 {imgsz} ({dev_tag})"
+    if low.startswith("exp02"):
+        return f"单库17类 · YOLO11s 标准基线 {imgsz} ({dev_tag})"
+    if low.startswith("exp03"):
+        return f"单库17类 · YOLO11m 中规格 {imgsz} ({dev_tag})"
+    if low.startswith("exp05"):
+        return f"单库17类 · YOLO11s 旋转增强 {imgsz} ({dev_tag})"
+    if low.startswith("exp06"):
+        return f"单库17类 · YOLO11s-P2 小目标头 {imgsz} ({dev_tag})"
+
+    # Fallback friendly formatting for future models
+    track_short = "跨库9类" if ("track_b" in low or low.startswith("exp07")) else "单库17类"
+    tail = (
+        re.sub(r"^exp\d+_track_[ab]_", "", exp_name, flags=re.IGNORECASE)
+        .replace("_", " ")
+        .strip()
+    )
+    tail = (
+        tail.replace("yolo11n", "YOLO11n")
+        .replace("yolo11s", "YOLO11s")
+        .replace("yolo11m", "YOLO11m")
+    )
+    return f"{track_short} · {tail or exp_name} {imgsz} ({dev_tag})"
+
+
+def _model_sort_priority(exp_name: str, backend: str) -> tuple[int, str]:
+    """Order recommended production models first, followed by ablations."""
+    low = exp_name.lower()
+    if low == "exp04_track_a_yolo11s_1024" and backend == "pt":
+        return (0, low)
+    if low == "exp07_track_b_merged" and backend == "pt":
+        return (1, low)
+    if low == "exp04_track_a_yolo11s_1024" and backend == "onnx":
+        return (2, low)
+    if low.startswith("exp01") and backend == "pt":
+        return (3, low)
+    if low.startswith("exp02") and backend == "pt":
+        return (4, low)
+    if low.startswith("exp03") and backend == "pt":
+        return (5, low)
+    if low.startswith("exp05") and backend == "pt":
+        return (6, low)
+    if low.startswith("exp06") and backend == "pt":
+        return (7, low)
+    if low == "exp07_track_b_digitize_only" and backend == "pt":
+        return (8, low)
+    if backend == "pt":
+        return (9, low)
+    return (10, low)
 
 
 def _load_fallback_class_names(nc: int) -> dict[int, str]:
@@ -203,15 +321,19 @@ class CircuitDetectionEngine:
                 imgsz = _infer_imgsz_from_path(pt_path, is_onnx=False)
                 dev = "GPU" if self.cuda_available else "CPU"
                 rel = pt_path.relative_to(self.project_root).as_posix()
+                track_label = _infer_track_label(exp_name)
+                display_name = _format_model_display_name(exp_name, "pt", dev, imgsz)
                 models.append(
                     {
                         "rel_path": rel,
                         "exp_name": exp_name,
-                        "label": _format_friendly_label(exp_name, "pt", dev, imgsz),
+                        "label": display_name,
+                        "display_name": display_name,
                         "backend": "pt",
                         "device": dev,
                         "default_imgsz": imgsz,
-                        "track": _infer_track_label(exp_name),
+                        "track": track_label,
+                        "track_label": track_label,
                         "size_mb": round(pt_path.stat().st_size / (1024.0**2), 2),
                     }
                 )
@@ -223,26 +345,24 @@ class CircuitDetectionEngine:
                 imgsz = _infer_imgsz_from_path(onnx_path, is_onnx=True)
                 dev = "GPU" if self.ort_has_cuda else "CPU"
                 rel = onnx_path.relative_to(self.project_root).as_posix()
+                track_label = _infer_track_label(exp_name)
+                display_name = _format_model_display_name(exp_name, "onnx", dev, imgsz)
                 models.append(
                     {
                         "rel_path": rel,
                         "exp_name": exp_name,
-                        "label": _format_friendly_label(exp_name, "onnx", dev, imgsz),
+                        "label": display_name,
+                        "display_name": display_name,
                         "backend": "onnx",
                         "device": dev,
                         "default_imgsz": imgsz,
-                        "track": _infer_track_label(exp_name),
+                        "track": track_label,
+                        "track_label": track_label,
                         "size_mb": round(onnx_path.stat().st_size / (1024.0**2), 2),
                     }
                 )
 
-        def _sort_key(item: dict[str, Any]) -> tuple[int, int, str]:
-            # Prefer exp04 .pt as default best model
-            is_exp04_pt = 0 if ("exp04" in item["exp_name"].lower() and item["backend"] == "pt") else 1
-            is_pt = 0 if item["backend"] == "pt" else 1
-            return (is_exp04_pt, is_pt, item["exp_name"].lower())
-
-        models.sort(key=_sort_key)
+        models.sort(key=lambda item: _model_sort_priority(item["exp_name"], item["backend"]))
         return models
 
     def get_default_model_path(self) -> str | None:
@@ -390,6 +510,7 @@ class CircuitDetectionEngine:
             cid = int(cls_ids[idx])
             cf = float(scores[idx])
             cname = names_copy.get(cid, f"class_{cid}")
+            cname_cn = get_class_name_cn(cname)
             color_hex = get_class_color_hex(cid)
             cx = (x1 + x2) * 0.5
             cy = (y1 + y2) * 0.5
@@ -399,6 +520,7 @@ class CircuitDetectionEngine:
                     "id": det_id,
                     "class_id": cid,
                     "class_name": cname,
+                    "class_name_cn": cname_cn,
                     "color_hex": color_hex,
                     "confidence": round(cf, 4),
                     "bbox_xyxy": [round(x1, 1), round(y1, 1), round(x2, 1), round(y2, 1)],
@@ -409,10 +531,12 @@ class CircuitDetectionEngine:
 
         bom: list[dict[str, Any]] = []
         for cid, conf_list in bom_acc.items():
+            cname = names_copy.get(cid, f"class_{cid}")
             bom.append(
                 {
                     "class_id": cid,
-                    "class_name": names_copy.get(cid, f"class_{cid}"),
+                    "class_name": cname,
+                    "class_name_cn": get_class_name_cn(cname),
                     "color_hex": get_class_color_hex(cid),
                     "count": len(conf_list),
                     "avg_confidence": round(float(np.mean(conf_list)), 4),
@@ -436,10 +560,12 @@ class CircuitDetectionEngine:
                 "rel_path": meta["rel_path"],
                 "exp_name": meta["exp_name"],
                 "label": meta["label"],
+                "display_name": meta.get("display_name", meta["label"]),
                 "backend": meta["backend"],
                 "device": meta["device"],
                 "imgsz": use_imgsz,
                 "track": meta["track"],
+                "track_label": meta.get("track_label", meta["track"]),
             },
             "preprocess_mode": preprocess_mode,
             "conf_threshold": conf,
@@ -453,7 +579,7 @@ class CircuitDetectionEngine:
         detections: list[dict[str, Any]],
         highlight_class_id: int | None = None,
     ) -> np.ndarray:
-        """Render high-resolution annotated image with crisp boxes and labels."""
+        """Render high-resolution annotated image with crisp Chinese labels (Pillow + fallback)."""
         canvas = image_bgr.copy()
         h, w = canvas.shape[:2]
         base_thick = max(2, int(round(min(w, h) / 420.0)))
@@ -470,6 +596,7 @@ class CircuitDetectionEngine:
                 cv2.rectangle(dim_layer, (x1, y1), (x2, y2), color, max(1, base_thick - 1))
             canvas = cv2.addWeighted(dim_layer, 0.25, canvas, 0.75, 0)
 
+        active_dets: list[tuple[dict[str, Any], int, int, int, int, tuple[int, int, int]]] = []
         for det in detections:
             cid = int(det["class_id"])
             if highlight_class_id is not None and cid != int(highlight_class_id):
@@ -478,7 +605,41 @@ class CircuitDetectionEngine:
             color = hex_to_bgr(det.get("color_hex", get_class_color_hex(cid)))
             thick = base_thick + (1 if highlight_class_id is not None else 0)
             cv2.rectangle(canvas, (x1, y1), (x2, y2), color, thick, cv2.LINE_AA)
+            active_dets.append((det, x1, y1, x2, y2, color))
 
+        # Prefer Pillow with system CJK font for crisp Chinese labels
+        font_path = _find_cjk_font_path()
+        if font_path is not None and active_dets:
+            try:
+                from PIL import Image, ImageDraw, ImageFont
+
+                font_size = max(14, min(30, int(round(max(w, h) / 88.0))))
+                font = ImageFont.truetype(font_path, font_size)
+                pil_img = Image.fromarray(cv2.cvtColor(canvas, cv2.COLOR_BGR2RGB))
+                draw = ImageDraw.Draw(pil_img)
+                pad_x = max(5, font_size // 3)
+                pad_y = max(3, font_size // 5)
+
+                for det, x1, y1, _x2, _y2, color_bgr in active_dets:
+                    rgb_color = (color_bgr[2], color_bgr[1], color_bgr[0])
+                    disp_cls = det.get("class_name_cn") or get_class_name_cn(det["class_name"])
+                    label = f"{disp_cls} {int(round(float(det['confidence']) * 100))}%"
+                    bbox = draw.textbbox((0, 0), label, font=font)
+                    tw = bbox[2] - bbox[0]
+                    th = bbox[3] - bbox[1]
+                    tag_h = th + pad_y * 2
+                    ty1 = max(0, y1 - tag_h)
+                    ty2 = ty1 + tag_h
+                    tx2 = min(w, x1 + tw + pad_x * 2)
+                    draw.rectangle([x1, ty1, tx2, ty2], fill=rgb_color)
+                    draw.text((x1 + pad_x - bbox[0], ty1 + pad_y - bbox[1]), label, font=font, fill=(255, 255, 255))
+
+                return cv2.cvtColor(np.asarray(pil_img), cv2.COLOR_RGB2BGR)
+            except Exception:
+                # Gracefully fall back to ASCII OpenCV text rendering if Pillow/font fails
+                pass
+
+        for det, x1, y1, _x2, _y2, color in active_dets:
             label = f"{det['class_name']} {det['confidence']:.2f}"
             (tw, th), bl = cv2.getTextSize(label, cv2.FONT_HERSHEY_SIMPLEX, fscale, 1)
             ty1 = max(0, y1 - th - bl - 6)
@@ -499,19 +660,21 @@ class CircuitDetectionEngine:
 
     @staticmethod
     def format_bom_csv(result: dict[str, Any], source_name: str = "image") -> bytes:
-        """Export BOM summary table as UTF-8-SIG CSV (Excel friendly on Windows)."""
+        """Export BOM summary table as UTF-8-SIG CSV with Chinese and English class names."""
         buf = io.StringIO()
         writer = csv.writer(buf)
-        writer.writerow(["source_image", "class_id", "class_name", "count", "avg_confidence"])
+        writer.writerow(["source_image", "class_id", "class_name_cn", "class_name", "count", "avg_confidence"])
         for row in result.get("bom", []):
+            cname_cn = row.get("class_name_cn") or get_class_name_cn(row["class_name"])
             writer.writerow(
                 [
                     source_name,
                     row["class_id"],
+                    cname_cn,
                     row["class_name"],
                     row["count"],
                     f"{row['avg_confidence']:.4f}",
                 ]
             )
-        writer.writerow([source_name, "", "TOTAL", result.get("total_count", 0), ""])
+        writer.writerow([source_name, "", "合计", "TOTAL", result.get("total_count", 0), ""])
         return buf.getvalue().encode("utf-8-sig")

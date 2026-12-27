@@ -169,3 +169,42 @@ def test_export_png_csv_json() -> None:
     payload = json.loads(r_json.content.decode("utf-8"))
     assert "detections" in payload and "bom" in payload
     assert sum(b["count"] for b in payload["bom"]) == payload["total_count"]
+
+
+def test_chinese_display_fields_and_png_export() -> None:
+    models = client.get("/api/models").json()["models"]
+    assert len(models) >= 2
+    for m in models:
+        assert m.get("display_name")
+        assert m.get("track_label") in {"单库17类（白纸精识）", "跨库9类（实拍通用）"}
+    assert "exp04" in models[0]["exp_name"].lower() and models[0]["backend"] == "pt"
+    assert models[0]["display_name"].startswith("【推荐】单库17类")
+    if any(m["exp_name"].lower() == "exp07_track_b_merged" and m["backend"] == "pt" for m in models):
+        assert models[1]["exp_name"].lower() == "exp07_track_b_merged"
+        assert models[1]["display_name"].startswith("【推荐】跨库9类")
+
+    sample_id = client.get("/api/samples").json()["samples"][0]["id"]
+    r_det = client.post(
+        "/api/detect",
+        data={"sample_id": sample_id, "conf": "0.25", "iou": "0.60", "preprocess_mode": "raw"},
+    )
+    assert r_det.status_code == 200
+    det_data = r_det.json()
+    assert det_data["model_info"].get("display_name")
+    assert det_data["model_info"].get("track_label")
+    assert det_data["total_count"] > 0
+    for d in det_data["detections"]:
+        assert d.get("class_name_cn")
+    for b in det_data["bom"]:
+        assert b.get("class_name_cn")
+
+    r_csv = client.post("/api/export", data={"sample_id": sample_id, "export_format": "csv", "preprocess_mode": "raw"})
+    assert r_csv.status_code == 200
+    csv_text = r_csv.content.decode("utf-8-sig")
+    assert "class_name_cn,class_name,count,avg_confidence" in csv_text
+    assert ",合计,TOTAL," in csv_text
+
+    r_png = client.post("/api/export", data={"sample_id": sample_id, "export_format": "png", "preprocess_mode": "raw"})
+    assert r_png.status_code == 200
+    assert r_png.content.startswith(b"\x89PNG")
+    assert len(r_png.content) > 5000

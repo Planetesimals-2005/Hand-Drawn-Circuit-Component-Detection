@@ -13,6 +13,7 @@
       <div>
         <h1>手绘电路图元器件检测系统</h1>
         <p class="brand-sub">YOLO11 双后端解耦推理平台 · 预处理增强与 BOM 智能统计</p>
+        <p class="brand-dataset-note">数据说明：Digitize-HCD（白纸扫描·17类）｜ CGHD1152（手机实拍阴影·跨库泛化）</p>
       </div>
     </div>
     <div class="topbar-actions">
@@ -35,14 +36,14 @@
         <div class="card-title">检测阈值参数</div>
         <div class="slider-row">
           <div class="slider-header">
-            <label for="confSlider">置信度阈值 (Confidence)</label>
+            <label for="confSlider">置信度阈值</label>
             <span id="confValue" class="slider-value">0.25</span>
           </div>
           <input id="confSlider" type="range" min="0.05" max="0.95" step="0.01" value="0.25" />
         </div>
         <div class="slider-row">
           <div class="slider-header">
-            <label for="iouSlider">NMS IoU 阈值</label>
+            <label for="iouSlider">重叠抑制阈值 (IoU)</label>
             <span id="iouValue" class="slider-value">0.60</span>
           </div>
           <input id="iouSlider" type="range" min="0.10" max="0.90" step="0.01" value="0.60" />
@@ -55,21 +56,21 @@
           <label class="radio-card active">
             <input type="radio" name="preprocess" value="raw" checked />
             <div>
-              <strong>原图 (Raw)</strong>
+              <strong>原始图像</strong>
               <span>保留原始输入直接推理</span>
             </div>
           </label>
           <label class="radio-card">
             <input type="radio" name="preprocess" value="clahe" />
             <div>
-              <strong>CLAHE 对比度</strong>
-              <span>LAB 亮度通道局部增强</span>
+              <strong>局部对比度增强</strong>
+              <span>LAB 亮度通道局部均衡</span>
             </div>
           </label>
           <label class="radio-card">
             <input type="radio" name="preprocess" value="shadow_clean" />
             <div>
-              <strong>去阴影 (Shadow-Clean)</strong>
+              <strong>形态学去阴影增强</strong>
               <span>消除拍照阴影并强化浅笔迹</span>
             </div>
           </label>
@@ -154,7 +155,7 @@
           <div class="metric-box">
             <div class="metric-label">当前后端</div>
             <div id="metricBackend" class="metric-value metric-backend">—</div>
-            <div id="metricImgsz" class="metric-sub">imgsz —</div>
+            <div id="metricImgsz" class="metric-sub">输入尺寸 —</div>
           </div>
         </div>
       </section>

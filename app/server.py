@@ -32,6 +32,7 @@ from src.inference.engine import (
     CircuitDetectionEngine,
     decode_image_bytes,
     get_class_color_hex,
+    get_class_name_cn,
     read_image_bgr_unicode,
 )
 
@@ -66,25 +67,25 @@ def _build_builtin_samples() -> list[dict[str, str]]:
     specs = [
         (
             "dig_white_1",
-            "Digitize-HCD 白纸 #1",
+            "白纸基础电路 1",
             "扫描白纸 · 多类元件",
             _pick(ta_dir / "digitize_circuit_1004.jpg", ta_all, 0),
         ),
         (
             "dig_white_2",
-            "Digitize-HCD 白纸 #2",
+            "白纸复杂电路 2",
             "扫描白纸 · 复杂拓扑",
             _pick(ta_dir / "digitize_circuit_254.jpg", ta_all, 1),
         ),
         (
             "cghd_shadow_1",
-            "CGHD1152 斑驳阴影",
+            "实拍强阴影 1",
             "手机拍摄 · 强烈阴影",
             _pick(tb_dir / "cghd_C110_D1_P1.jpg", tb_cghd_all, 0),
         ),
         (
             "cghd_shadow_2",
-            "CGHD1152 暗色牛皮纸",
+            "实拍牛皮纸阴影 2",
             "手机拍摄 · 低对比暗背景",
             _pick(tb_dir / "cghd_C70_D1_P1.jpg", tb_cghd_all, 1),
         ),
@@ -224,7 +225,7 @@ async def api_detect_batch(
 
     items: list[dict[str, Any]] = []
     agg_counts: dict[str, dict[str, Any]] = defaultdict(
-        lambda: {"class_id": 0, "class_name": "", "color_hex": "#2563eb", "count": 0, "conf_sum": 0.0}
+        lambda: {"class_id": 0, "class_name": "", "class_name_cn": "", "color_hex": "#2563eb", "count": 0, "conf_sum": 0.0}
     )
     total_components = 0
     total_infer_ms = 0.0
@@ -253,6 +254,7 @@ async def api_detect_batch(
             entry = agg_counts[cname]
             entry["class_id"] = row["class_id"]
             entry["class_name"] = cname
+            entry["class_name_cn"] = row.get("class_name_cn") or get_class_name_cn(cname)
             entry["color_hex"] = row.get("color_hex", get_class_color_hex(row["class_id"]))
             entry["count"] += int(row["count"])
             entry["conf_sum"] += float(row["avg_confidence"]) * int(row["count"])
@@ -275,6 +277,7 @@ async def api_detect_batch(
             {
                 "class_id": entry["class_id"],
                 "class_name": entry["class_name"],
+                "class_name_cn": entry["class_name_cn"] or get_class_name_cn(entry["class_name"]),
                 "color_hex": entry["color_hex"],
                 "count": cnt,
                 "avg_confidence": round(entry["conf_sum"] / float(cnt), 4) if cnt > 0 else 0.0,

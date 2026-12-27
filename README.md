@@ -1,66 +1,105 @@
 # 基于 YOLO 的手绘电路图元器件检测系统设计与实现
 
-面向本科毕业设计（人工智能 - 计算机视觉方向）与研究生复试展示的端到端目标检测工程项目。
+![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)
+![PyTorch](https://img.shields.io/badge/PyTorch-CUDA%2012.8-EE4C2C?logo=pytorch&logoColor=white)
+![YOLO11](https://img.shields.io/badge/Ultralytics-YOLO11-111827)
+![FastAPI](https://img.shields.io/badge/FastAPI-REST%20API-009688?logo=fastapi&logoColor=white)
+![ONNX Runtime](https://img.shields.io/badge/ONNX%20Runtime-CPU%20%2F%20GPU-005CED?logo=onnx&logoColor=white)
 
-## 项目目标与工程原则
+面向纸质扫描与手机实拍手绘电路图的端到端元器件检测与物料清单（BOM）统计系统，覆盖防泄漏双轨数据治理、多维消融与标注噪声分析、跨采集域泛化评测及双后端中文可视化部署。
 
-- **数据集**：`Digitize-HCD` 与 `CGHD1152`（只读存放于 `data/raw/`）
-- **双轨数据架构**：
-  - **Track A**：`Digitize-HCD` 完整独立元器件类别，用于基线对比（YOLO11n/s/m）与模块消融实验
-  - **Track B**：通过 `configs/class_mapping.yaml` 对齐两套数据集公共核心类别，用于跨数据集零样本域偏移评测与双库联合泛化实验
-- **防数据泄漏**：按 `drafter` / 同源电路图 ID 进行 Group Split，并结合文件哈希与感知哈希（pHash）去重校验
-- **完全可复现**：统一通过 `configs/*.yaml` 管理相对路径，固定随机种子 `seed=42`
-- **解耦架构**：推理逻辑统一封装于 `src/inference/engine.py`，支持 `.pt` 与 `.onnx` 双后端切换
+---
 
-## 目录结构
+## 系统效果预览
+
+| 白纸扫描电路图检测与 BOM 联动高亮 | 暗色实拍阴影图去阴影增强与双库联合检测 |
+| :---: | :---: |
+| ![桌面端白纸扫描样图检测界面](paper/fig/ui_demo_white.png) | ![桌面端暗色实拍阴影样图去阴影检测界面](paper/fig/ui_demo_cghd_compare.png) |
+| *1024 分辨率 YOLO11s（GPU 后端），原图输入检出 8 类 18 个元器件* | *640 双库联合模型 + 形态学去阴影增强，检出 5 类 14 个元器件* |
+
+### 跨数据集域偏移与联合泛化对比
+
+![跨数据集域偏移与双库联合训练泛化对比](paper/fig/fig5_cross_domain.png)
+
+---
+
+## 核心研究亮点
+
+1. **防同源泄漏双轨数据治理**：整合 Digitize-HCD（1,277 幅白纸扫描图、17 类、18,599 有效框）与 CGHD1152（1,152 幅手机实拍图、45 原始类、对齐 9 类公共元器件），完成 51 幅实拍图的 EXIF 方向核验与退化框清洗；依据电路编号前缀与感知哈希（pHash）聚类严格隔离相似样本，全部 12 项防泄漏自动化断言校验通过。
+2. **高分辨率消融与标注噪声定位**：在 17 类单库基准测试集（192 图 / 2,641 框）完成六组受控对照，1024 分辨率 YOLO11s 取得 `mAP@0.5 = 99.29%`、`mAP@0.5:0.95 = 79.78%` 且定位偏差完全清零，参数量较 YOLO11m 减少 **53.0%**、计算量降低 **18.0%**；错漏检人工复核进一步定位了原库中将手写 `1 kΩ` 电阻误标为电感的噪声样本，并客观分析了旋转增强外接框扩张及 P2 浅层分支预训练权重迁移受限导致的精度回落。
+3. **跨采集域泛化验证**：在 9 类跨库联合体系下定量刻画白纸扫描域迁往手机阴影实拍域的分布偏移——白纸单库模型在 CGHD1152 测试集上的 `mAP@0.5:0.95` 骤降至 `9.84%`；引入双库联合训练后跃升 **6.02 倍**至 `59.24%`（`mAP@0.5` 由 `31.75%` 升至 `80.85%`），同时白纸源域精度未见负迁移（`mAP@0.5:0.95` 反升 `0.65` 个百分点）。
+4. **前后端解耦双后端中文检测系统**：算法推理引擎与 FastAPI 服务、零构建单页前端彻底解耦，支持 PyTorch GPU 与 ONNX Runtime CPU 实时切换、形态学去阴影增强对比、交互式画布缩放、BOM 类别联动高亮、批量清点及 PNG/CSV/JSON 导出；导出 ONNX 模型在 CPU 端的检测框匹配率达 **99.57%**（平均匹配 IoU **0.9861**），全量 23 项自动化测试（12 项防泄漏校验 + 11 项双后端推理与中文化接口测试）全部通过。
+
+---
+
+## 核心实验结果速览
+
+### 1. 17 类单库基准测试集（192 图 / 2,641 框）基线对比与消融结果
+
+| 实验配置 | 输入尺寸 | 参数量 (M) | 计算量 (GFLOPs) | 推理耗时 (ms) | FPS | Precision | Recall | F1 | mAP@0.5 | mAP@0.5:0.95 | 小目标 AP@0.5 (宏/微) | 中目标 AP@0.5 (宏) |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :---: | ---: |
+| YOLO11n (640) | 640 | 2.609 | 6.59 | 7.01 | 142.7 | 0.9731 | 0.9774 | 0.9753 | 0.9843 | 0.7812 | 0.9916 / 0.9904 | 0.9779 |
+| YOLO11s (640 基准) | 640 | 9.434 | 21.70 | 7.07 | 141.5 | 0.9745 | 0.9782 | 0.9764 | 0.9800 | 0.7801 | 0.9919 / 0.9917 | 0.9754 |
+| YOLO11m (640) | 640 | 20.066 | 68.37 | 9.85 | 101.5 | 0.9791 | 0.9806 | 0.9798 | 0.9877 | 0.7971 | 0.9907 / 0.9875 | 0.9837 |
+| **YOLO11s (1024 高分辨率)** | **1024** | **9.434** | **56.05** | **14.96** | **66.8** | **0.9880** | **0.9869** | **0.9874** | **0.9929** | **0.7978** | 0.9914 / 0.9898 | **0.9898** |
+| YOLO11s (1024 + 旋转增强) | 1024 | 9.434 | 56.05 | 14.11 | 70.9 | 0.9842 | 0.9862 | 0.9852 | 0.9904 | 0.7898 | 0.9910 / 0.9876 | 0.9863 |
+| YOLO11s-P2 (1024) | 1024 | 9.579 | 75.05 | 20.11 | 49.7 | 0.9735 | 0.9819 | 0.9777 | 0.9847 | 0.7739 | 0.9884 / 0.9888 | 0.9806 |
+
+### 2. 9 类跨数据集域偏移与双库联合泛化评测结果（YOLO11s，640 测试集）
+
+| 评估维度 / 类别（CGHD 真实框数） | 白纸单库 AP@0.5 | 白纸单库 AP@0.5:0.95 | 双库联合 AP@0.5 | 双库联合 AP@0.5:0.95 | ΔAP@0.5 | ΔAP@0.5:0.95 |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| **Digitize-HCD 源域整体 (2,377)** | 0.9907 | 0.7776 | **0.9921** | **0.7841** | +0.0014 | +0.0065 |
+| **CGHD1152 实拍域整体 (1,404)** | 0.3175 | 0.0984 | **0.8085** | **0.5924** | **+0.4910** | **+0.4940** |
+| 电容 (344) | 0.3372 | 0.0721 | 0.9580 | 0.6380 | +0.6208 | +0.5659 |
+| 电阻 (424) | 0.2149 | 0.0501 | 0.9428 | 0.6648 | +0.7279 | +0.6147 |
+| 电感 (104) | 0.3380 | 0.0978 | 0.9366 | 0.7599 | +0.5986 | +0.6621 |
+| 电压源 (64) | 0.5889 | 0.3095 | 0.7880 | 0.6967 | +0.1991 | +0.3872 |
+| 二极管 (216) | 0.2377 | 0.0548 | 0.7575 | 0.5822 | +0.5198 | +0.5274 |
+| 晶体管 (64) | 0.1758 | 0.0571 | 0.7338 | 0.5514 | +0.5580 | +0.4943 |
+| 接地 (44) | 0.5912 | 0.1268 | 0.7282 | 0.5431 | +0.1370 | +0.4163 |
+| 导线跨接 (144) | 0.0561 | 0.0189 | 0.6233 | 0.3028 | +0.5672 | +0.2839 |
+| 运算放大器 (0)\* | N/A (GT=0) | N/A (GT=0) | N/A (GT=0) | N/A (GT=0) | N/A | N/A |
+
+> \* CGHD1152 测试集按电路编号前缀实施严格防泄漏分组划分，所分得的 176 张测试图中恰好不含运算放大器实例，按统计规范标注为 `N/A (GT=0)`，不计入逐类 Δ 对比。
+
+> **ONNX 部署测速基准（1024 分辨率 YOLO11s，32 张测试图随机抽样）**：PyTorch（RTX 4060 GPU）模型体积 `18.36 MB`、端到端耗时 `32.73 ms`（`30.6 FPS`）；ONNX Runtime（CPU ExecutionProvider）模型体积 `36.41 MB`、端到端耗时 `148.27 ms`（`6.7 FPS`），预测框匹配率 **99.57%**（平均匹配 IoU **0.9861**）。
+
+---
+
+## 项目目录结构
 
 ```text
 .
-├── app/
-│   └── static/                 # 单页 Web 前端静态资源
-├── configs/
-│   ├── paths.yaml              # 统一相对路径配置
-│   └── experiments/            # 实验配置（Exp01~Exp07）
-├── data/                       # 已在 .gitignore 中忽略
-│   ├── raw/
-│   │   ├── digitize_hcd/       # 原始 Digitize-HCD 数据（只读）
-│   │   └── cghd1152/           # 原始 CGHD1152 数据（只读）
-│   ├── interim/                # 中间产物与数据体检报告
-│   └── processed/              # 转换与分组划分后的双轨数据集
-├── docs/
-│   └── experiment_log.md       # 结构化实验日志
-├── outputs/                    # 图表、评估报告与导出文件（已忽略）
-├── scripts/
-│   └── run_experiments.py      # 交互式与 CLI 实验队列调度器
+├── app/                        # FastAPI 服务接口、桌面启动器与零构建中文前端
+├── configs/                    # 数据集路径、双轨类别映射与实验参数配置
+├── docs/                       # 实验记录文档
+├── paper/                      # 毕业论文 LaTeX 源码、高清插图与编译 PDF
+├── scripts/                    # 批量训练与评估调度脚本
 ├── src/
-│   ├── data/                   # 数据体检、转换与划分
-│   ├── preprocess/             # 电路图增强与预处理
-│   ├── models/                 # 训练与自定义模块
-│   │   └── custom_modules/
-│   ├── evaluation/             # 分尺度评估、错漏检归因、出图
-│   ├── inference/              # 解耦推理引擎（.pt / .onnx）
-│   └── utils/                  # 通用工具
-├── tests/                      # 防泄漏测试与 API 端到端测试
-├── start_app.bat               # 双击一键启动桌面/浏览器检测系统
-├── run_experiments.bat         # 双击一键打开实验队列调度菜单
-├── run_tests.bat               # 双击一键运行全量 pytest 校验
-├── AGENTS.md                   # 项目工程与科研规范
-└── requirements.txt            # 核心依赖清单
+│   ├── data/                   # 只读数据体检、格式转换与防泄漏分组划分
+│   ├── preprocess/             # 光照去阴影与局部对比度增强模块
+│   ├── models/                 # 训练入口、ONNX 导出及 P2 浅层改进结构定义
+│   ├── evaluation/             # 分尺度评估、错漏检归因、跨域评测与 300 DPI 出图
+│   └── inference/              # 解耦式 PyTorch / ONNX 双后端推理引擎
+├── tests/                      # 12 项防泄漏校验与 11 项接口/双后端端到端测试
+├── requirements.txt            # Python 依赖清单
+├── start_app.bat               # Windows 一键启动可视化检测系统
+├── run_tests.bat               # Windows 一键运行全量自动化测试
+├── run_experiments.bat         # Windows 一键打开训练与评估调度菜单
+├── data/                       # [本地目录，不随仓库上传] 原始与划分后双轨数据集
+└── outputs/                    # [本地目录，不随仓库上传] 训练权重、评估报告与图表
 ```
 
-## 五阶段执行进度
+---
 
-- [x] **Phase 1**：工程初始化、环境体检与只读数据探查脚本（`src/data/inspect_datasets.py`）
-- [x] **Phase 2**：双轨数据集构建与防泄漏验证
-- [x] **Phase 3**：训练框架、冒烟测试与消融配置
-- [x] **Phase 4**：深度评估、错漏检归因与论文出图
-- [x] **Phase 5**：可视化检测系统集成与端到端测试
+## 快速开始与复现说明
 
-## 快速开始
+项目全部脚本与配置均采用**零硬编码相对路径设计**，兼容包含空格的中文或英文目录；Windows 下的三个 `.bat` 脚本会自动动态定位 `hcd-yolo` 虚拟环境。
 
-> 注：Windows 下项目路径可能包含空格，执行命令时请为路径参数加上双引号。
+### 1. 环境准备
 
-### 1. 创建并激活环境（推荐使用 Python 3.11）
+推荐使用 Python 3.11 与支持 CUDA 的 NVIDIA 显卡：
 
 ```powershell
 conda create -n hcd-yolo python=3.11 -y
@@ -69,35 +108,46 @@ pip install torch torchvision --index-url https://download.pytorch.org/whl/cu128
 pip install -r "requirements.txt"
 ```
 
-### 2. Windows 一键双击入口（推荐用于答辩演示与挂机实验）
+### 2. 运行全量自动化测试
 
-以下 `.bat` 脚本均无硬编码绝对路径，自动动态定位 `hcd-yolo` 环境并兼容含空格项目路径：
-
-| 脚本 | 用途 | 等价命令行 |
-| :--- | :--- | :--- |
-| **`start_app.bat`** | 一键启动可视化检测系统（已装 `pywebview` 自动弹出原生桌面窗口，否则打开默认浏览器） | `python "app/desktop_launcher.py"` |
-| **`run_experiments.bat`** | 一键打开实验队列交互菜单（支持挂机跑 `Exp05~Exp07`、断点续跑、自动评估与 300 DPI 出图） | `python "scripts/run_experiments.py"` |
-| **`run_tests.bat`** | 一键运行全量 `pytest`（含双轨防泄漏与推理 API 端到端测试） | `pytest -v` |
-
-> 队列调度器也支持命令行快捷参数：
-> - 预览待跑清单（不启动训练）：`python "scripts/run_experiments.py" --dry-run`
-> - 直接执行指定预设：`python "scripts/run_experiments.py" --preset 4`（支持 `1~6`，可加 `--force` 强制重跑）
-> - 非阻塞测试调用（适合脚本）：`run_tests.bat --no-pause`
-
-### 3. 手动命令行启动（可选）
+- **一键双击**：运行根目录 `run_tests.bat`
+- **命令行方式**：
 
 ```powershell
-# 启动 FastAPI Web 服务（浏览器访问 http://127.0.0.1:8000）
 conda activate hcd-yolo
-uvicorn app.server:app --host 127.0.0.1 --port 8000
+pytest -v
+```
 
-# 或运行桌面/浏览器启动器
+测试套件共包含 23 项断言校验（12 项防数据泄漏与标注合法性校验 + 11 项推理引擎双后端一致性、预处理切换、批量检测、中文化字段及 PNG/CSV/JSON 导出测试）。
+
+### 3. 启动中文可视化桌面端
+
+- **一键双击**：运行根目录 `start_app.bat`（若环境已安装 `pywebview` 自动弹出原生桌面窗口，否则自动拉起系统默认浏览器）
+- **命令行方式**：
+
+```powershell
 conda activate hcd-yolo
 python "app/desktop_launcher.py"
+
+# 或仅启动本地 FastAPI Web 服务（默认访问 http://127.0.0.1:8000）
+uvicorn app.server:app --host 127.0.0.1 --port 8000
 ```
 
-### 4. 运行全量自动化测试
+### 4. 复现训练与评估流程
+
+将公开数据集放入本地 `data/raw/` 对应子目录后，可双击 `run_experiments.bat` 通过交互菜单执行，或使用命令行预览与调度：
 
 ```powershell
-pytest -v "tests/test_data_leakage.py" "tests/test_inference_api.py"
+conda activate hcd-yolo
+python "scripts/run_experiments.py" --dry-run
 ```
+
+---
+
+## 数据集与致谢
+
+- **Digitize-HCD**：Ahmed, N., Adnan, M. F., Shafiullah, A., et al. *Digitize-HCD: A Dataset for Digitization of Handwritten Circuit Diagrams*. Data in Brief, 2025, 59: 111315. DOI: [10.1016/j.dib.2025.111315](https://doi.org/10.1016/j.dib.2025.111315)
+- **CGHD1152**：Thoma, F., Bayer, J., Li, Y., & Dengel, A. *A Public Ground-Truth Dataset for Handwritten Circuit Diagram Images*. ICDAR, 2021: 20–27. DOI: [10.1007/978-3-030-86198-8_2](https://doi.org/10.1007/978-3-030-86198-8_2)
+- **Ultralytics YOLO11**：Jocher, G., & Qiu, J. *Ultralytics YOLO11* (v11.0.0), 2024. [https://github.com/ultralytics/ultralytics](https://github.com/ultralytics/ultralytics)
+
+原始数据集与第三方框架均遵循各自开源许可协议，本项目仅用于本科毕业设计与学术研究交流。

@@ -16,10 +16,48 @@ const state = {
   isDragging: false,
   dragStartX: 0,
   dragStartY: 0,
-  hoverClassId: null,
-  lockedClassId: null,
+  hoverClassName: null,
+  lockedClassName: null,
   detectSeq: 0,
 };
+
+const PREPROCESS_CN = {
+  raw: "原图模式",
+  clahe: "局部对比度增强",
+  shadow_clean: "形态学去阴影增强",
+};
+
+const clsLabel = (item) => item?.class_name_cn || item?.class_name || "";
+const modelDisplayName = (m) => m?.display_name || m?.label || "";
+const modelTrackLabel = (m) => m?.track_label || m?.track || "";
+
+function modelDatasetDesc(m) {
+  if (!m) return "";
+  const exp = (m.exp_name || "").toLowerCase();
+  const disp = m.display_name || m.label || "";
+  const track = m.track_label || m.track || "";
+  const isTrackB = exp.includes("track_b") || exp.startsWith("exp07") || track.includes("9类");
+  if (isTrackB) {
+    if (exp.includes("digitize_only") || disp.includes("仅白纸")) {
+      return "仅 Digitize-HCD 白纸对照(9类)";
+    }
+    return "Digitize-HCD + CGHD1152 白纸与实拍联合(9类)";
+  }
+  return "Digitize-HCD 白纸扫描(17类)";
+}
+
+function formatModelMetaText(m) {
+  return `${modelDatasetDesc(m)} · 默认输入 ${m.default_imgsz}px · 体积 ${m.size_mb} MB`;
+}
+
+function formatBackendText(info) {
+  if (!info) return "—";
+  const b = (info.backend || "").toLowerCase();
+  const dev = info.device || "";
+  if (b === "onnx") return `ONNX (${dev})`;
+  if (b === "pt") return `PyTorch (${dev})`;
+  return `${(info.backend || "").toUpperCase()} (${dev})`;
+}
 
 const el = (id) => document.getElementById(id);
 
@@ -31,8 +69,14 @@ function showToast(msg, duration = 2600) {
   showToast._timer = setTimeout(() => { t.hidden = true; }, duration);
 }
 
-function activeHighlightId() {
-  return state.hoverClassId !== null ? state.hoverClassId : state.lockedClassId;
+function activeHighlightName() {
+  return state.hoverClassName !== null ? state.hoverClassName : state.lockedClassName;
+}
+
+function getLockedClassId() {
+  if (state.lockedClassName === null || !state.lastResult) return null;
+  const row = (state.lastResult.bom || []).find((r) => r.class_name === state.lockedClassName);
+  return row ? row.class_id : null;
 }
 
 function buildSourceFormData(extra = {}) {
@@ -116,16 +160,16 @@ function drawCanvas() {
 
   if (state.viewMode === "overlay" && state.lastResult) {
     const dets = state.lastResult.detections || [];
-    const hlId = activeHighlightId();
+    const hlName = activeHighlightName();
     const invZ = 1 / Math.max(state.zoom, 0.15);
     const lineW = Math.max(1.5, 2.2 * invZ);
     const fontSize = Math.max(11, Math.min(18, 12.5 * invZ));
     ctx.font = `600 ${fontSize}px "Microsoft YaHei", "Segoe UI", sans-serif`;
 
     // Draw dimmed boxes first when highlighting a class
-    if (hlId !== null) {
+    if (hlName !== null) {
       dets.forEach((d) => {
-        if (d.class_id === hlId) return;
+        if (d.class_name === hlName) return;
         const [x1, y1, x2, y2] = d.bbox_xyxy;
         ctx.save();
         ctx.globalAlpha = 0.2;
@@ -138,12 +182,12 @@ function drawCanvas() {
 
     // Draw active / highlighted boxes on top
     dets.forEach((d) => {
-      if (hlId !== null && d.class_id !== hlId) return;
+      if (hlName !== null && d.class_name !== hlName) return;
       const [x1, y1, x2, y2] = d.bbox_xyxy;
       const bw = x2 - x1;
       const bh = y2 - y1;
       const color = d.color_hex || "#2563eb";
-      const isHl = hlId !== null && d.class_id === hlId;
+      const isHl = hlName !== null && d.class_name === hlName;
 
       ctx.save();
       if (isHl) {
@@ -156,7 +200,7 @@ function drawCanvas() {
       ctx.lineWidth = isHl ? lineW * 1.6 : lineW;
       ctx.strokeRect(x1, y1, bw, bh);
 
-      const label = `${d.class_name} ${(d.confidence * 100).toFixed(0)}%`;
+      const label = `${clsLabel(d)} ${(d.confidence * 100).toFixed(0)}%`;
       const padX = 5 * invZ;
       const boxH = fontSize + 6 * invZ;
       const textW = ctx.measureText(label).width;
@@ -177,18 +221,18 @@ function drawCanvas() {
 
 function updateHighlightChip() {
   const chip = el("highlightClearBtn");
-  const hlId = activeHighlightId();
-  if (hlId === null || !state.lastResult) {
+  const hlName = activeHighlightName();
+  if (hlName === null || !state.lastResult) {
     chip.hidden = true;
     return;
   }
-  const row = (state.lastResult.bom || []).find((r) => r.class_id === hlId);
+  const row = (state.lastResult.bom || []).find((r) => r.class_name === hlName);
   if (!row) {
     chip.hidden = true;
     return;
   }
-  const suffix = state.lockedClassId !== null ? " (已锁定 · 点击解除)" : "";
-  chip.textContent = `高亮: ${row.class_name} × ${row.count}${suffix}`;
+  const suffix = state.lockedClassName !== null ? "（已锁定 · 点击解除）" : "";
+  chip.textContent = `高亮：${clsLabel(row)} × ${row.count}${suffix}`;
   chip.hidden = false;
 }
 
@@ -198,8 +242,10 @@ function renderResultsUI(data) {
   el("metricFps").textContent = `${data.timing.fps.toFixed(1)}`;
   el("metricTotal").textContent = `${data.total_count}`;
   el("metricClasses").textContent = `${data.bom.length} 类元器件`;
-  el("metricBackend").textContent = `${data.model_info.backend.toUpperCase()} (${data.model_info.device})`;
-  el("metricImgsz").textContent = `imgsz ${data.model_info.imgsz} · ${data.model_info.track}`;
+  el("metricBackend").textContent = formatBackendText(data.model_info);
+  el("metricBackend").title = modelDisplayName(data.model_info);
+  el("metricImgsz").textContent = `${modelTrackLabel(data.model_info)} · ${data.model_info.imgsz}px`;
+  el("metricImgsz").title = modelDisplayName(data.model_info);
   el("coordInfo").textContent = `尺寸：${data.image_size.width} × ${data.image_size.height} px`;
   el("currentImageLabel").textContent = data.source_name || state.currentSource?.name || "图像";
 
@@ -216,30 +262,32 @@ function renderResultsUI(data) {
   }
 
   // Clear locked highlight if class no longer present
-  if (state.lockedClassId !== null && !data.bom.some((r) => r.class_id === state.lockedClassId)) {
-    state.lockedClassId = null;
+  if (state.lockedClassName !== null && !data.bom.some((r) => r.class_name === state.lockedClassName)) {
+    state.lockedClassName = null;
   }
 
   data.bom.forEach((row) => {
     const tr = document.createElement("tr");
-    tr.className = "bom-row" + (state.lockedClassId === row.class_id ? " active" : "");
+    tr.className = "bom-row" + (state.lockedClassName === row.class_name ? " active" : "");
+    tr.dataset.className = row.class_name;
+    tr.title = `${clsLabel(row)}（${row.class_name}）`;
     tr.innerHTML = `
-      <td><div class="bom-cls"><span class="color-dot" style="background:${row.color_hex}"></span><span>${row.class_name}</span></div></td>
+      <td><div class="bom-cls"><span class="color-dot" style="background:${row.color_hex}"></span><span>${clsLabel(row)}</span></div></td>
       <td class="num"><span class="count-badge">${row.count}</span></td>
       <td class="num">${(row.avg_confidence * 100).toFixed(1)}%</td>
     `;
     tr.addEventListener("mouseenter", () => {
-      state.hoverClassId = row.class_id;
+      state.hoverClassName = row.class_name;
       drawCanvas();
     });
     tr.addEventListener("mouseleave", () => {
-      state.hoverClassId = null;
+      state.hoverClassName = null;
       drawCanvas();
     });
     tr.addEventListener("click", () => {
-      state.lockedClassId = state.lockedClassId === row.class_id ? null : row.class_id;
+      state.lockedClassName = state.lockedClassName === row.class_name ? null : row.class_name;
       document.querySelectorAll(".bom-row").forEach((elRow) => elRow.classList.remove("active"));
-      if (state.lockedClassId !== null) tr.classList.add("active");
+      if (state.lockedClassName !== null) tr.classList.add("active");
       drawCanvas();
     });
     tbody.appendChild(tr);
@@ -290,7 +338,7 @@ async function exportArtifact(fmt) {
       method: "POST",
       body: buildSourceFormData({
         export_format: fmt,
-        highlight_class_id: state.lockedClassId,
+        highlight_class_id: getLockedClassId(),
       }),
     });
     if (!resp.ok) {
@@ -338,8 +386,9 @@ async function runBatchDetection(fileList) {
 }
 
 function renderBatchModal(data) {
+  const preText = PREPROCESS_CN[data.preprocess_mode] || data.preprocess_mode;
   el("batchModalSubtitle").textContent =
-    `${data.model_info?.label || ""} · 预处理: ${data.preprocess_mode}`;
+    `${modelDisplayName(data.model_info)} · 预处理：${preText}`;
   el("batchTotalImgs").textContent = data.total_images;
   el("batchTotalCount").textContent = data.total_components;
   el("batchTotalMs").textContent = `${data.total_inference_ms.toFixed(1)} ms`;
@@ -349,7 +398,7 @@ function renderBatchModal(data) {
     .map(
       (r) => `
       <tr>
-        <td><div class="bom-cls"><span class="color-dot" style="background:${r.color_hex}"></span><span>${r.class_name}</span></div></td>
+        <td title="${r.class_name}"><div class="bom-cls"><span class="color-dot" style="background:${r.color_hex}"></span><span>${clsLabel(r)}</span></div></td>
         <td class="num"><strong>${r.count}</strong></td>
         <td class="num">${(r.avg_confidence * 100).toFixed(1)}%</td>
       </tr>`
@@ -359,7 +408,7 @@ function renderBatchModal(data) {
   const itemsBody = el("batchItemsBody");
   itemsBody.innerHTML = data.items
     .map((it) => {
-      const top = (it.bom || []).slice(0, 3).map((b) => `${b.class_name}×${b.count}`).join("、") || "无";
+      const top = (it.bom || []).slice(0, 3).map((b) => `${clsLabel(b)}×${b.count}`).join("、") || "无";
       return `
         <tr>
           <td>${it.source_name}</td>
@@ -385,7 +434,7 @@ function downloadBlob(content, filename, mime) {
 
 function selectSample(sample) {
   state.currentSource = { type: "sample", id: sample.id, name: sample.filename };
-  state.lockedClassId = null;
+  state.lockedClassName = null;
   document.querySelectorAll(".sample-tile").forEach((t) => {
     t.classList.toggle("active", t.dataset.sampleId === sample.id);
   });
@@ -395,7 +444,7 @@ function selectSample(sample) {
 function handleSingleFile(file) {
   if (!file) return;
   state.currentSource = { type: "file", file, name: file.name };
-  state.lockedClassId = null;
+  state.lockedClassName = null;
   document.querySelectorAll(".sample-tile").forEach((t) => t.classList.remove("active"));
   runDetection(true);
 }
@@ -405,7 +454,7 @@ function bindEvents() {
   el("modelSelect").addEventListener("change", () => {
     const m = state.models.find((x) => x.rel_path === el("modelSelect").value);
     if (m) {
-      el("modelMeta").textContent = `${m.track} · 默认输入 ${m.default_imgsz}px · 体积 ${m.size_mb} MB`;
+      el("modelMeta").textContent = formatModelMetaText(m);
     }
     runDetection(false);
   });
@@ -468,8 +517,8 @@ function bindEvents() {
 
   // Highlight clear chip
   el("highlightClearBtn").addEventListener("click", () => {
-    state.lockedClassId = null;
-    state.hoverClassId = null;
+    state.lockedClassName = null;
+    state.hoverClassName = null;
     document.querySelectorAll(".bom-row").forEach((r) => r.classList.remove("active"));
     drawCanvas();
   });
@@ -530,11 +579,11 @@ function bindEvents() {
   });
   el("batchExportCsvBtn").addEventListener("click", () => {
     if (!state.lastBatch) return;
-    const lines = ["class_id,class_name,total_count,avg_confidence"];
+    const lines = ["class_id,class_name_cn,class_name,total_count,avg_confidence"];
     state.lastBatch.aggregate_bom.forEach((r) => {
-      lines.push(`${r.class_id},"${r.class_name}",${r.count},${r.avg_confidence.toFixed(4)}`);
+      lines.push(`${r.class_id},"${clsLabel(r)}","${r.class_name}",${r.count},${r.avg_confidence.toFixed(4)}`);
     });
-    lines.push(`,"TOTAL",${state.lastBatch.total_components},`);
+    lines.push(`,"合计","TOTAL",${state.lastBatch.total_components},`);
     downloadBlob("\ufeff" + lines.join("\n"), "batch_bom_summary.csv", "text/csv;charset=utf-8");
   });
 }
@@ -560,12 +609,12 @@ async function init() {
     state.models = modelsResp.models || [];
     const sel = el("modelSelect");
     sel.innerHTML = state.models
-      .map((m) => `<option value="${m.rel_path}">${m.label}</option>`)
+      .map((m) => `<option value="${m.rel_path}">${modelDisplayName(m)}</option>`)
       .join("");
     if (modelsResp.default_model_path) sel.value = modelsResp.default_model_path;
     const curM = state.models.find((x) => x.rel_path === sel.value);
     if (curM) {
-      el("modelMeta").textContent = `${curM.track} · 默认输入 ${curM.default_imgsz}px · 体积 ${curM.size_mb} MB`;
+      el("modelMeta").textContent = formatModelMetaText(curM);
     }
 
     state.samples = samplesResp.samples || [];
