@@ -1,0 +1,31 @@
+# Exp08: Track B Dual-Dataset High-Resolution Generalization (YOLO11s @ 1024, raw images)
+# Controlled upgrade over Exp07_merged (640 -> 1024) for cross-domain small symbol recall (e.g. crossover).
+# Tuned for single NVIDIA RTX 4060 Laptop GPU (8 GB VRAM -> batch=4).
+
+experiment:
+  name: "exp08_track_b_merged_1024"
+  purpose: "Track B 双库联合高分辨率泛化实验（YOLO11s @ 1024，原图），验证高分辨率对跨域小目标（如 crossover）的召回提升"
+  changed_vars: "相较 exp07_track_b_merged 仅将 imgsz 从 640 提升至 1024、batch 调整为 4 适配 8GB 显存，其余保持一致"
+
+model:
+  cfg: null
+  weights: "yolo11s.pt"
+  pretrained_weights: null
+
+data:
+  yaml: "configs/dataset_track_b_merged.yaml"
+
+train:
+  epochs: 100
+  patience: 25
+  imgsz: 1024
+  batch: 4
+  workers: 4
+  amp: true
+  seed: 42
+  deterministic: true
+  device: "0"
+  cos_lr: true
+  close_mosaic: 10
+  cache: false
+  plots: true

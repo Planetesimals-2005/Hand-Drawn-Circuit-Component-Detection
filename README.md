@@ -135,11 +135,27 @@ uvicorn app.server:app --host 127.0.0.1 --port 8000
 
 ### 4. 复现训练与评估流程
 
-将公开数据集放入本地 `data/raw/` 对应子目录后，可双击 `run_experiments.bat` 通过交互菜单执行，或使用命令行预览与调度：
+将公开数据集放入本地 `data/raw/` 对应子目录后，调度脚本会自动扫描 `configs/experiments/exp*.yaml` 并按自然顺序（如 `exp01`、`exp05`、`exp05b`、`exp06`、`exp07_*`、`exp08`...）展示实时 `[已完成]` / `[待训练]` 状态，新增实验配置后无需修改调度代码：
+
+- **双击交互菜单**：运行根目录 `run_experiments.bat`，支持输入单编号（`6`）、多选（`10 11` 或 `10,11`）、区间（`8-9`）、`all`（排队全部待训练实验）、`e`（仅刷新已完成权重的评测与 300 DPI 图表）、`f`（切换强制重训开关，覆盖已有权重前二次确认）、`q`（退出）。
+- **命令行快捷调用**（`run_experiments.bat` 支持完整透传参数）：
 
 ```powershell
 conda activate hcd-yolo
-python "scripts/run_experiments.py" --dry-run
+
+# 预览全部待训练实验队列（不启动训练、不写日志）
+python "scripts/run_experiments.py" --all --dry-run
+
+# 按编号或名称前缀选择多个实验
+python "scripts/run_experiments.py" --exp 1 2
+python "scripts/run_experiments.py" --exp exp08
+
+# 仅训练不跑评测 / 仅刷新已有实验的评测与 300 DPI 图表
+python "scripts/run_experiments.py" --exp 6 --no-eval
+python "scripts/run_experiments.py" --eval-only
+
+# 强制覆盖重训并在单步失败时继续后续队列
+python "scripts/run_experiments.py" --exp 6 --force --continue-on-error
 ```
 
 ---

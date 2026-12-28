@@ -17,6 +17,7 @@ data:
   track_a_dir: "data/processed/track_a_digitize"
   track_a_enhanced_dir: "data/processed/track_a_digitize_enhanced"
   track_b_dir: "data/processed/track_b_unified"
+  track_b_shadow_clean_dir: "data/processed/track_b_shadow_clean"
   audit_report: "data/interim/dataset_audit_report.md"
 
 configs:
@@ -26,6 +27,9 @@ configs:
   dataset_track_b_merged: "configs/dataset_track_b_merged.yaml"
   dataset_track_b_digitize: "configs/dataset_track_b_digitize.yaml"
   dataset_track_b_cghd: "configs/dataset_track_b_cghd.yaml"
+  dataset_track_b_shadow_clean: "configs/dataset_track_b_shadow_clean.yaml"
+  dataset_track_b_shadow_clean_digitize: "configs/dataset_track_b_shadow_clean_digitize.yaml"
+  dataset_track_b_shadow_clean_cghd: "configs/dataset_track_b_shadow_clean_cghd.yaml"
   experiments_dir: "configs/experiments"
 
 outputs:
