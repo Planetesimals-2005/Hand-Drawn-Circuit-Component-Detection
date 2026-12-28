@@ -83,3 +83,9 @@ desktop.ini
 *.snm
 *.vrb
 *.xdv
+
+# 本地论文、Word 迁移稿及含个人信息文档（禁止上传 GitHub）
+/paper/
+/thesis_jmu/
+*.docx
+*.doc
